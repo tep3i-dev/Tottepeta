@@ -7,8 +7,10 @@
 
 このドキュメントの目的は以下の2点です。
 
-1. 原則5「文章で判断が割れそうな箇所」を、着手前に確認すべき事項として明示する
+1. 原則5「文章で判断が割れそうな箇所」を洗い出し、調査に基づいて決定する（→ §5）
 2. マイルストーン（M1〜M5）を、実際にコミット単位で進められるタスクまで分解する
+
+**現在の状態：コードは未着手（docsのみ）。§5の技術決定を踏まえてM0（技術検証スパイク）から着手する。**
 
 ---
 
@@ -92,12 +94,16 @@ UI結合前にテストで固めておく価値が高い。
 原仕様書§10「P/Invoke や Media Foundation まわりは最小のコンソール実装で先に検証」に対応。
 ここで詰まった場合はM1に進まず、代替案を提示して確認を取る。
 
-- [ ] `Windows.Graphics.Capture` で全画面/単一ウィンドウをキャプチャし、フレームを取得できることを確認
-      （self-contained exe から MSIX なしで WinRT API を呼べるか、が最大の懸念点）
-- [ ] Media Foundation SinkWriter でH.264ハードウェアエンコード（NVENC/QSV/AMF）が可能な環境かを判定するコードを書く
+- [ ] `IGraphicsCaptureItemInterop.CreateForWindow` / `CreateForMonitor`（§5-1で決定）で
+      全画面/単一ウィンドウをキャプチャし、フレームを取得できることを self-contained exe（MSIXなし）で確認
+- [ ] `Vortice.MediaFoundation`（§5-3で決定）経由でSinkWriterを組み、H.264ハードウェアエンコード
+      （NVENC/QSV/AMF）が可能な環境かを判定するコードを書く
 - [ ] 上記2つを繋ぎ、キャプチャ→SinkWriter→MP4ファイル保存が最小構成で通ることを確認
-- [ ] ffmpeg (LGPL shared build) の入手元を確定し、`-pix_fmt yuv420p -movflags +faststart` でのCRFエンコードをコマンドラインで検証
+- [ ] BtbN/FFmpeg-Builds の `lgpl-shared`（§5-2で決定、バージョンタグ固定）を実際にダウンロードし、
+      `-pix_fmt yuv420p -movflags +faststart` でのCRFエンコードをコマンドラインで検証
 - [ ] `CF_HDROP` でのクリップボードファイルコピーをコンソールから検証（Explorer / Teams / Outlook 貼付確認）
+- [ ] PerMonitorV2 + 物理ピクセル座標方針（§5-4で決定）で、マルチモニタ・異なるDPI環境でも
+      選択範囲とキャプチャ結果がズレないことを最小UIで確認
 
 ### M1：キャプチャ基盤
 
@@ -141,20 +147,70 @@ UI結合前にテストで固めておく価値が高い。
 
 ---
 
-## 5. 着手前に確認したい事項（要確認）
+## 5. 着手前に確認したい事項（結論）
 
-原仕様書冒頭の「判断に迷う点は実装前に確認を求めること」に基づき、M0で結論が出るまでは
-仮決めとして進め、確定した内容をこのセクションに追記していく想定。
+原仕様書冒頭の「判断に迷う点は実装前に確認を求めること」に基づき調査した結果、以下の通り決定した。
+**ただし机上調査による決定であり、実コードでの動作確認はM0で必ず行う。** M0で破綻した場合は
+ここに立ち戻り、代替案を提示してから先へ進む。
 
-1. **WGC + 自己完結exeの相性**：`Windows.Graphics.Capture` はWinRT APIのため、MSIXパッケージ化なしの
-   self-contained exeから安定して呼び出せるかは要検証（CsWin32 / CsWinRT経由を想定）。ここが破綻する場合、
-   代替キャプチャAPI（GDI BitBlt / DXGI Desktop Duplication）への切り替えを提案する必要がある。
-2. **ffmpeg LGPL shared buildの入手元固定**：gyan.dev や BtbN のビルドなど、LGPLかつ不要エンコーダを
-   削ったビルドをどこから取得し同梱するか。ライセンス表記ファイルの同梱方法も含めて確定させる。
-3. **Media Foundation P/Invokeのラッパー選定**：SharpDXは開発終了のため、`Vortice.Windows` を使うか
-   素のP/Invokeで書くかを最初に決める（M0での検証結果次第）。
-4. **DPIスケーリング・マルチモニタ座標系**：範囲選択のドラッグ矩形とWGCのキャプチャ座標系が
-   モニタ間で異なるDPIでもズレないか、M2着手前に確認する。
+1. **WGC + 自己完結exeの相性 → 決定：MSIXなしで実装可能。`IGraphicsCaptureItemInterop` 経由で使う**
+   - `Windows.Graphics.Capture` には2つの入口がある：
+     (a) `GraphicsCaptureItem.TryCreateFromDisplayId` 等の新しいプログラム的取得APIは
+     `graphicsCaptureProgrammatic` 制限付き機能の宣言とパッケージID（MSIX/スパースパッケージ）を要求する。
+     (b) `IGraphicsCaptureItemInterop.CreateForWindow` / `CreateForMonitor`（相互運用インターフェース）は
+     **パッケージIDを要求せず、無印Win32/WPFアプリから直接呼び出せる。**
+   - Microsoftのエンジニア（robmikh）による公式サンプル
+     [Win32CaptureSample](https://github.com/robmikh/Win32CaptureSample)（C++/Win32）および
+     [WPFCaptureSample](https://github.com/robmikh/WPFCaptureSample)（**C#/WPF、まさに本プロジェクトと同じ構成**）が
+     この (b) の手法で self-contained/無印アプリからのキャプチャを実証している。
+     `Robmikh.WindowsRuntimeHelpers` の `CaptureHelper.cs` を実装の参考にする。
+   - **結論：(a) は使わない。(b) の interop 経由のみを使う。** CsWinRTの投影型を通して
+     `IGraphicsCaptureItemInterop` を呼ぶ実装で進める。
+   - 参考：[Grant package identity by packaging with external location manually](https://learn.microsoft.com/en-us/windows/apps/desktop/modernize/grant-identity-to-nonpackaged-apps)（(a)系APIの制約の裏付け）
+
+2. **ffmpeg LGPL shared buildの入手元 → 決定：BtbN/FFmpeg-Builds の `lgpl-shared` 版をバージョンタグ固定で使う**
+   - [BtbN/FFmpeg-Builds](https://github.com/BtbN/FFmpeg-Builds/releases) は GitHub Actions による自動ビルドで、
+     `ffmpeg-nX.Y-latest-win64-lgpl-shared-X.Y.zip` のように **LGPLビルドが最初から明示的に分離**されており、
+     取得・CI組み込みが機械的に行いやすい。
+   - **`latest` タグ（`ffmpeg-master-latest-win64-lgpl-shared.zip`）は追従型で内容が動くため使わない。**
+     `n7.1` 等の**バージョン番号付きタグの `lgpl-shared` アセットに固定**し、更新は明示的にタグを上げる形で行う。
+   - 同梱ライセンス表記：zip内に含まれる `LICENSE.txt` / 各コンポーネントのライセンスファイルをそのまま
+     `tools/ffmpeg/LICENSE/` 配下にコピーして同梱する。
+   - gyan.devビルドも同種のLGPL shared版を提供しているが、更新が手動運用でありCI向きではないため今回は不採用。
+     （将来BtbN側が入手不能になった場合の代替候補として記録のみ残す）
+
+3. **Media Foundation P/Invokeのラッパー選定 → 決定：`Vortice.MediaFoundation`（Vortice.Windows）を使う**
+   - `Vortice.MediaFoundation`（NuGet, MIT License, 現行安定版 3.8.3）は **`net8.0` を正式サポート**しており、
+     `IMFSinkWriter` 等のMedia Foundation COMインターフェースを薄くラップしている。SharpDXの後継として
+     現在も活発にメンテナンスされている（amerkoleci/Vortice.Windows）。
+   - 素のP/Invokeで書き下ろすよりCOM相互運用の定型コードが減り、依存追加の理由として妥当と判断。
+   - WGCフレーム（DXGIテクスチャ）をゼロコピーでMFエンコーダ入力に渡すため、合わせて `Vortice.DirectX` /
+     `Vortice.Direct3D11` も依存に加える（DXGI/D3D11相互運用がVortice側にも必要なため）。
+
+4. **DPIスケーリング・マルチモニタ座標系 → 決定：WPFのDIP座標は使わず、物理ピクセル座標で統一する**
+   - WGCの `CreateForMonitor(HMONITOR)` / `CreateForWindow(HWND)` は物理ピクセル空間で動作する。
+     一方WPFの `MouseEventArgs` 等は各ウィンドウのDPIに応じたDIP（デバイス非依存ピクセル）を返すため、
+     モニタごとにDPIが異なる環境（原則の対象）ではそのまま混在させると範囲選択とキャプチャ結果がズレる。
+   - **結論：**
+     - アプリマニフェストで `dpiAwareness` を `PerMonitorV2` に設定する（.NET 8 / WPFは標準サポート）。
+     - 範囲選択の暗転オーバーレイは、モニタ毎の `MONITORINFO.rcMonitor`（物理ピクセル）を基準に
+       モニタごとに1枚ずつオーバーレイウィンドウを生成する（全モニタをまたぐ単一ウィンドウにしない）。
+     - ドラッグ選択の座標取得はWPFのルーテッドイベントではなく `GetCursorPos`（物理ピクセル）を基準にし、
+       画面表示（矩形の見た目）だけをそのウィンドウのDPIスケールで変換して描画する。
+     - 最終的にWGCへ渡す選択範囲は常に物理ピクセル座標で確定させ、DIP⇔物理変換はUI描画の最終段だけで行う。
+   - 参考：[Per-Monitor DPI Support (WPF-Samples)](https://github.com/microsoft/WPF-Samples/blob/main/PerMonitorDPI/readme.md)
+
+### 依存ライブラリの確定（上記決定の反映）
+
+| パッケージ | バージョン目安 | ライセンス | 用途 |
+|---|---|---|---|
+| CsWinRT（Windows SDK標準投影） | .NET 8同梱 | MIT | WGCのWinRT API呼び出し |
+| Vortice.MediaFoundation | 3.8.3系 | MIT | Media Foundation SinkWriter |
+| Vortice.DirectX / Vortice.Direct3D11 | 3.8.3系（Vortice.MediaFoundationと揃える） | MIT | DXGIテクスチャ相互運用 |
+| ffmpeg (BtbN lgpl-shared, タグ固定) | 実装時点の最新安定タグ | LGPL 2.1+ | Stage2書き出し |
+
+いずれも§10「ライブラリを追加する際は理由を添えて事前に提案する」の理由に該当するため、
+M0着手時に実際に `dotnet add package` する前にこの表を最終確認とする。
 
 ---
 
