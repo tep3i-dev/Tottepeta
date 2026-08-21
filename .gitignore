@@ -1,0 +1,16 @@
+# .NET
+bin/
+obj/
+*.user
+
+# Rider / Visual Studio
+.vs/
+.idea/
+
+# spike output artifacts
+*.ppm
+*.bmp
+
+# ffmpeg同梱物 (M5でtools/ffmpegに配置予定。バイナリはリポジトリに含めずビルド時取得する)
+tools/ffmpeg/*
+!tools/ffmpeg/.gitkeep
