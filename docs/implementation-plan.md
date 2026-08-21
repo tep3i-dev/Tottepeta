@@ -100,9 +100,23 @@ UI結合前にテストで固めておく価値が高い。
       PPM画像として書き出し、ファイルサイズ・非定数のピクセル値で実データであることを確認した。
       `CreateForWindow`（単一ウィンドウ）は同じinterop機構・同じコードパスのため未使用側は未実施だが、
       M1で最初に組み込む際に実ウィンドウで確認する。
-- [ ] `Vortice.MediaFoundation`（§5-3で決定）経由でSinkWriterを組み、H.264ハードウェアエンコード
-      （NVENC/QSV/AMF）が可能な環境かを判定するコードを書く
-- [ ] 上記2つを繋ぎ、キャプチャ→SinkWriter→MP4ファイル保存が最小構成で通ることを確認
+- [x] `Vortice.MediaFoundation`（§5-3で決定）経由でSinkWriterを組み、H.264ハードウェアエンコード
+      （NVENC/QSV/AMF）が可能な環境かを判定するコードを書く → 確認済み。
+      `MFTEnumEx(TransformCategoryGuids.VideoEncoder, MFT_ENUM_FLAG_HARDWARE | SORTANDFILTER, ...)` で、
+      検証機（RTX 3080 Laptop + Intel UHD）上に "NVIDIA H.264 Encoder MFT" と
+      "Intel(R) Quick Sync Video H.264 Encoder MFT" が実際に列挙されることを確認した。
+      **ただし `Vortice.MediaFoundation` (3.8.3) は `IMFSinkWriter` の取得自体はラップしているが、
+      `MFCreateMediaType` / `MFCreateSample` / `MFCreateMemoryBuffer` という最も基本的な
+      メディアタイプ/サンプル/バッファの生成3関数はラップしていない**
+      （NuGetパッケージ内のMappings.xmlで確認。GitHubリポジトリのソースだけでは判断できず、
+      生成コード一覧の精査で判明した）。この3関数のみ`mfplat.dll`への直接P/Invokeで補い、
+      それ以外（SinkWriter取得・IMFMediaType/IMFAttributes操作・MFTEnumEx）は引き続き
+      Vortice.MediaFoundationを使う方針とした（ユーザー確認済み）。
+      → `spikes/M0.CaptureConsole/MfInterop.cs`
+- [x] 上記2つを繋ぎ、キャプチャ→SinkWriter→MP4ファイル保存が最小構成で通ることを確認 →
+      `spikes/M0.CaptureConsole/EncodePipeline.cs`。WGCで取得した1フレームを60回書き込み、
+      3840x2160/30fps/2秒のMP4を生成。`ffprobe`で`h264, yuv420p, avg_frame_rate=30/1,
+      duration=2.000000, nb_frames=60, probe_score=100`を確認し、正当なMP4であることを検証した。
 - [ ] BtbN/FFmpeg-Builds の `lgpl-shared`（§5-2で決定、バージョンタグ固定）を実際にダウンロードし、
       `-pix_fmt yuv420p -movflags +faststart` でのCRFエンコードをコマンドラインで検証
 - [ ] `CF_HDROP` でのクリップボードファイルコピーをコンソールから検証（Explorer / Teams / Outlook 貼付確認）
@@ -131,6 +145,30 @@ UI結合前にテストで固めておく価値が高い。
 4. **`Windows.Graphics.Capture` 系のWinRT文字列アクティベーション（`RoGetActivationFactory`）に、
    .NET (CoreCLR) の `[MarshalAs(UnmanagedType.HString)]` 自動マーシャリングは使えない
    （`MarshalDirectiveException`）。** `WindowsCreateString`/`WindowsDeleteString` で手動生成・解放する。
+
+#### M0-2で判明した実装上の注意点（`spikes/M0.CaptureConsole` Stage2 実施結果）
+
+5. **`Vortice.MediaFoundation` (3.8.3) は `MFCreateMediaType` / `MFCreateSample` /
+   `MFCreateMemoryBuffer` をラップしていない。** `mfplat.dll` への直接P/Invokeで補う必要がある
+   （詳細はM0チェックリスト§4-2参照）。`SharpGen.Runtime.ComObject` 派生型は
+   `new IMFMediaType(ptr)` のようにIntPtrから直接構築できる。
+6. **`IMFActivate.FriendlyName` プロパティは、MFTのactivateオブジェクトでは常に空文字列になる。**
+   このプロパティはキャプチャデバイス用のキー(`MF_DEVSOURCE_ATTRIBUTE_FRIENDLY_NAME`)を見ており、
+   MFTの表示名キー(`MFT_FRIENDLY_NAME_Attribute`)とは別物のため。MFTの名前は
+   `activate.GetString(TransformAttributeKeys.MftFriendlyNameAttribute)` で取得する。
+7. **`device.ImmediateContext` を `using` で Dispose してはいけない。** これはデバイスが保持する
+   単一の共有インスタンスであり、一度Disposeすると以降の`ImmediateContext`取得が
+   ネイティブ参照ゼロの壊れたオブジェクトを返すようになる（`CopyResource`等の呼び出しで
+   `NullReferenceException`→ネイティブクラッシュに至った）。参照を保持するだけにし、
+   Disposeはしない。
+8. **`SharpGen.Runtime.ComObject(IntPtr)` コンストラクタは、渡されたポインタの参照を
+   そのまま引き取る(adopt)。** `QueryInterface`等で得たポインタを渡した後に重ねて
+   `Marshal.Release`を呼ぶと二重解放になる。（CsWinRTの`MarshalInterface<T>.FromAbi`は
+   逆に「借用」であり、呼び出し側が別途Releaseする必要がある。ライブラリによって規約が
+   異なる点に注意）。
+9. **`MediaTypeAttributeKeys.MajorType`/`Subtype`等は、`MediaAttributeKey<Guid>`ではなく
+   すでに`Guid`型そのもの。** `.Guid`を続けて呼ぶ必要はなく、`IMFAttributes.Set(Guid, T)`に
+   直接渡せる。
 
 ### M1：キャプチャ基盤
 
