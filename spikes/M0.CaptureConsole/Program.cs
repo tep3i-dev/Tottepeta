@@ -9,6 +9,7 @@ using Windows.Graphics;
 using Windows.Graphics.Capture;
 using Windows.Graphics.DirectX;
 using Windows.Graphics.DirectX.Direct3D11;
+using static Vortice.MediaFoundation.MediaFactory;
 
 namespace M0.CaptureConsole;
 
@@ -25,6 +26,28 @@ internal static class Program
     private static int Main()
     {
         Console.WriteLine("=== M0 spike: Windows.Graphics.Capture (unpackaged, no MSIX) ===");
+
+        MFStartup(true).CheckError();
+        try
+        {
+            Console.WriteLine("--- Hardware H.264 encoder MFT probe ---");
+            var encoders = HardwareEncoderProbe.ListHardwareH264Encoders();
+            if (encoders.Count == 0)
+            {
+                Console.WriteLine("No hardware H.264 encoder found. libx264 software fallback would be required.");
+            }
+            else
+            {
+                foreach (var name in encoders)
+                {
+                    Console.WriteLine($"  - {name}");
+                }
+            }
+        }
+        finally
+        {
+            MFShutdown().CheckError();
+        }
 
         var monitor = MonitorFromWindow(GetDesktopWindow(), MONITOR_DEFAULTTOPRIMARY);
         Console.WriteLine($"Primary monitor handle: 0x{monitor:X}");
@@ -79,12 +102,50 @@ internal static class Program
         SaveFrameAsPpm(d3dDevice, capturedFrame, outputPath);
         Console.WriteLine($"OK: frame saved to {outputPath}");
 
+        Console.WriteLine("--- Stage2 spike: SinkWriter H.264/MP4 encode ---");
+        MFStartup(true).CheckError();
+        try
+        {
+            using var frameTexture = GetTextureFromFrame(capturedFrame);
+            var mp4Path = Path.Combine(AppContext.BaseDirectory, "capture-m0.mp4");
+            const uint fps = 30;
+            const int seconds = 2;
+            EncodePipeline.EncodeSingleFrameRepeated(
+                d3dDevice,
+                frameTexture,
+                mp4Path,
+                capturedFrame.ContentSize.Width,
+                capturedFrame.ContentSize.Height,
+                bitrateBps: 6_000_000,
+                fps: fps,
+                frameCount: (int)fps * seconds);
+
+            var mp4Info = new FileInfo(mp4Path);
+            Console.WriteLine($"OK: mp4 written to {mp4Path} ({mp4Info.Length:N0} bytes)");
+        }
+        finally
+        {
+            MFShutdown().CheckError();
+        }
+
         capturedFrame.Dispose();
         session.Dispose();
         d3dDevice.Dispose();
 
         Console.WriteLine("=== M0 capture spike PASSED ===");
         return 0;
+    }
+
+    private static ID3D11Texture2D GetTextureFromFrame(Direct3D11CaptureFrame frame)
+    {
+        // 注意: SharpGen.Runtime.ComObject(IntPtr) は QueryInterface で得た参照を
+        // 「引き渡し(adopt)」として扱い、内部でAddRefしない。
+        // ここでMarshal.Releaseを追加で呼ぶと二重解放になり、後続のCopyResourceなどで
+        // ネイティブ側がダングリングポインタを参照してクラッシュする
+        // (WinRT.MarshalInterface<T>.FromAbi とは所有権の規約が逆なので注意)。
+        var texture2DIid = new Guid("6F15AAF2-D208-4E89-9AB4-489535D34F9C"); // ID3D11Texture2D
+        var texturePointer = CaptureInterop.GetNativeInterfaceFromSurface(frame.Surface, texture2DIid);
+        return new ID3D11Texture2D(texturePointer);
     }
 
     private static ID3D11Device CreateD3D11Device()
@@ -110,12 +171,10 @@ internal static class Program
 
     private static void SaveFrameAsPpm(ID3D11Device device, Direct3D11CaptureFrame frame, string path)
     {
-        using var context = device.ImmediateContext;
-
-        var texture2DIid = new Guid("6F15AAF2-D208-4E89-9AB4-489535D34F9C"); // ID3D11Texture2D
-        var texturePointer = CaptureInterop.GetNativeInterfaceFromSurface(frame.Surface, texture2DIid);
-        using var sourceTexture = new ID3D11Texture2D(texturePointer);
-        Marshal.Release(texturePointer);
+        // ImmediateContext はデバイス所有の共有インスタンスなので Dispose しない
+        // (EncodePipeline.CopyTextureToBgraBytes 内のコメント参照)。
+        var context = device.ImmediateContext;
+        using var sourceTexture = GetTextureFromFrame(frame);
 
         var desc = sourceTexture.Description;
         var stagingDesc = desc;
