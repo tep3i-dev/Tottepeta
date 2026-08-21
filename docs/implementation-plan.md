@@ -94,8 +94,12 @@ UI結合前にテストで固めておく価値が高い。
 原仕様書§10「P/Invoke や Media Foundation まわりは最小のコンソール実装で先に検証」に対応。
 ここで詰まった場合はM1に進まず、代替案を提示して確認を取る。
 
-- [ ] `IGraphicsCaptureItemInterop.CreateForWindow` / `CreateForMonitor`（§5-1で決定）で
-      全画面/単一ウィンドウをキャプチャし、フレームを取得できることを self-contained exe（MSIXなし）で確認
+- [x] `IGraphicsCaptureItemInterop.CreateForMonitor`（§5-1で決定）で全画面をキャプチャし、
+      フレームを取得できることを self-contained exe（MSIXなし）で確認済み
+      → `spikes/M0.CaptureConsole`。1920x1080ではなく実機の3840x2160で取得したフレームを
+      PPM画像として書き出し、ファイルサイズ・非定数のピクセル値で実データであることを確認した。
+      `CreateForWindow`（単一ウィンドウ）は同じinterop機構・同じコードパスのため未使用側は未実施だが、
+      M1で最初に組み込む際に実ウィンドウで確認する。
 - [ ] `Vortice.MediaFoundation`（§5-3で決定）経由でSinkWriterを組み、H.264ハードウェアエンコード
       （NVENC/QSV/AMF）が可能な環境かを判定するコードを書く
 - [ ] 上記2つを繋ぎ、キャプチャ→SinkWriter→MP4ファイル保存が最小構成で通ることを確認
@@ -104,6 +108,29 @@ UI結合前にテストで固めておく価値が高い。
 - [ ] `CF_HDROP` でのクリップボードファイルコピーをコンソールから検証（Explorer / Teams / Outlook 貼付確認）
 - [ ] PerMonitorV2 + 物理ピクセル座標方針（§5-4で決定）で、マルチモニタ・異なるDPI環境でも
       選択範囲とキャプチャ結果がズレないことを最小UIで確認
+
+#### M0-1で判明した実装上の注意点（`spikes/M0.CaptureConsole` 実施結果）
+
+`net8.0-windows10.0.19041.0` + `UseWinRT=true` の構成で実際にビルド・実行して初めて判明した、
+ドキュメント調査だけでは分からなかった落とし穴。M1で同じ処理を`Tottepeta.Windows`に移植する際は
+以下を踏襲すること。
+
+1. **`UseWinRT=true` のプロジェクトでは、素の `[ComImport]` インターフェースへの managed キャストが
+   `InvalidCastException` になる。** CsWinRTがプロセス全体のIUnknownマーシャリングに介入するため。
+   → `IGraphicsCaptureItemInterop` や `IDirect3DDxgiInterfaceAccess` を扱う際は、
+   managed キャストを一切使わず、`IntPtr` と vtable 経由の `delegate* unmanaged[Stdcall]` 関数ポインタ
+   呼び出しのみで完結させる（`Marshal.QueryInterface` / `Marshal.Release` は問題なく使える）。
+2. **`typeof(GraphicsCaptureItem).GUID` は `CreateForWindow`/`CreateForMonitor` の `riid` に使えない。**
+   CsWinRTが合成した内部識別子（ハッシュベースのGUID）であり、ネイティブの既定インターフェース
+   `IGraphicsCaptureItem` の実IIDとは別物で、渡すと `E_NOINTERFACE` になる。
+   実IID `79C3F95B-31F7-4EC2-A464-632EF5D30760` を直接指定する必要がある。
+3. **`Direct3D11CaptureFramePool.Create(...)` はコンソールアプリ（`DispatcherQueue`が無いスレッド）では
+   `FrameArrived` が一切発火しない。** `CreateFreeThreaded(...)` を使うこと。
+   WPFのUIスレッドには`DispatcherQueue`があるため、M1でWPFアプリに組み込む際は`Create`でも動作しうるが、
+   バックグラウンドの録画処理スレッドから呼ぶ場合は引き続き`CreateFreeThreaded`が安全。
+4. **`Windows.Graphics.Capture` 系のWinRT文字列アクティベーション（`RoGetActivationFactory`）に、
+   .NET (CoreCLR) の `[MarshalAs(UnmanagedType.HString)]` 自動マーシャリングは使えない
+   （`MarshalDirectiveException`）。** `WindowsCreateString`/`WindowsDeleteString` で手動生成・解放する。
 
 ### M1：キャプチャ基盤
 
