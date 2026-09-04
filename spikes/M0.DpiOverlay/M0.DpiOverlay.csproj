@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows10.0.19041.0</TargetFramework>
+    <SupportedOSPlatformVersion>10.0.19041.0</SupportedOSPlatformVersion>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <Platforms>x64</Platforms>
+    <RuntimeIdentifiers>win-x64</RuntimeIdentifiers>
+    <UseWPF>true</UseWPF>
+    <UseWinRT>true</UseWinRT>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <!-- WinExe だが検証結果はコンソールに出したいので、親コンソールに出力を出す
+         (Program.cs の AttachConsole 参照) -->
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Vortice.Direct3D11" Version="3.8.3" />
+    <PackageReference Include="Vortice.DXGI" Version="3.8.3" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- WGC の interop 実装は M0.CaptureConsole で検証済みのものをそのまま流用する
+         (M1 で Tottepeta.Windows に移す際に1箇所へまとめる) -->
+    <Compile Include="..\M0.CaptureConsole\Interop.cs" Link="Interop.cs" />
+  </ItemGroup>
+
+</Project>
