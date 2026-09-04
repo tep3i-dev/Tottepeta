@@ -10,7 +10,9 @@
 1. 原則5「文章で判断が割れそうな箇所」を洗い出し、調査に基づいて決定する（→ §5）
 2. マイルストーン（M1〜M5）を、実際にコミット単位で進められるタスクまで分解する
 
-**現在の状態：コードは未着手（docsのみ）。§5の技術決定を踏まえてM0（技術検証スパイク）から着手する。**
+**現在の状態：M0（技術検証スパイク）はコード検証を完了。残っているのは手作業の貼付/目視確認と、
+§5-5に挙げた原仕様書との齟齬3件の判断。`src/` 以下の本実装はまだ未着手で、
+M1着手には §5-5(1)(3) の判断が必要。**
 
 ---
 
@@ -28,7 +30,8 @@ Tottepeta.sln
 ├── tests/
 │   └── Tottepeta.Core.Tests/   # ビットレート逆算・トリム計算など純粋ロジックのテスト
 ├── tools/
-│   └── ffmpeg/                 # 同梱ffmpeg (LGPL shared build) + LICENSE
+│   ├── fetch-ffmpeg.ps1        # ffmpegの取得スクリプト (タグ+SHA256固定)
+│   └── ffmpeg/                 # 同梱ffmpeg (LGPL shared build) + LICENSE。バイナリは非コミット
 └── docs/
 ```
 
@@ -117,11 +120,40 @@ UI結合前にテストで固めておく価値が高い。
       `spikes/M0.CaptureConsole/EncodePipeline.cs`。WGCで取得した1フレームを60回書き込み、
       3840x2160/30fps/2秒のMP4を生成。`ffprobe`で`h264, yuv420p, avg_frame_rate=30/1,
       duration=2.000000, nb_frames=60, probe_score=100`を確認し、正当なMP4であることを検証した。
-- [ ] BtbN/FFmpeg-Builds の `lgpl-shared`（§5-2で決定、バージョンタグ固定）を実際にダウンロードし、
-      `-pix_fmt yuv420p -movflags +faststart` でのCRFエンコードをコマンドラインで検証
-- [ ] `CF_HDROP` でのクリップボードファイルコピーをコンソールから検証（Explorer / Teams / Outlook 貼付確認）
-- [ ] PerMonitorV2 + 物理ピクセル座標方針（§5-4で決定）で、マルチモニタ・異なるDPI環境でも
-      選択範囲とキャプチャ結果がズレないことを最小UIで確認
+- [x] BtbN/FFmpeg-Builds の `lgpl-shared`（§5-2で決定、バージョンタグ固定）を実際にダウンロードし、
+      `-pix_fmt yuv420p -movflags +faststart` でのCRFエンコードをコマンドラインで検証 → 実施。
+      取得は `tools/fetch-ffmpeg.ps1`（リリースタグ + アセット名 + SHA256 を固定）で再現可能にした。
+      `-movflags +faststart` は `ftyp` → `moov` → `mdat` の順になることをバイナリで確認、
+      `-ss`/`-to` での再エンコードトリムが `duration=3.000000 / nb_frames=72 (24fps)` と
+      きっかり一致すること、`h264 (yuv420p) + aac 96k / MP4` が生成されることを `ffprobe` で確認した。
+      **ただしCRFエンコードは検証の結果「このビルドでは成立しない」ことが判明した。§5-5参照。**
+- [x] `CF_HDROP` でのクリップボードファイルコピーをコンソールから検証（Explorer / Teams / Outlook 貼付確認）
+      → `spikes/M0.ClipboardConsole`。`DROPFILES`（`fWide=1`・パス列はダブルnull終端）+
+      `Preferred DropEffect = DROPEFFECT_COPY` を `GlobalAlloc(GMEM_MOVEABLE)` で載せる実装で、
+      同一プロセスからの `DragQueryFile` 読み戻し、および**プロセス終了後に別プロセスから**
+      同じパスを読み出してファイルを複製できること（112,872バイトが一致）を確認した。
+      WPF/WinForms の `Clipboard` クラスを使わず生のWin32のみで完結する。
+      Explorer / Teams / Outlook への実貼付は手作業確認が必要（下記「M0の残作業」参照）。
+- [x] PerMonitorV2 + 物理ピクセル座標方針（§5-4で決定）で、マルチモニタ・異なるDPI環境でも
+      選択範囲とキャプチャ結果がズレないことを最小UIで確認 → `spikes/M0.DpiOverlay`。
+      検証機がちょうど**混在DPI環境**（DISPLAY1: 3840x2160 @192dpi/200%、
+      DISPLAY5: 3840x2160 @168dpi/175%）だったため、狙いどおりの条件で確認できた。
+      - `--info`: `app.manifest` により `PER_MONITOR_AWARE_V2` が有効であることを確認
+      - `--overlay-check`: `SetWindowPos` で物理ピクセル指定したオーバーレイの `GetWindowRect` が
+        両モニタで `MONITORINFO.rcMonitor` と完全一致（MATCH）。各ウィンドウの WPF `PixelsPerDip` も
+        2.0 / 1.75 とモニタDPIに追従しており、「変換はUI描画の最終段だけ」の方針が成立する
+      - `--auto`: WGCフレームサイズが両モニタで `rcMonitor` と一致（3840x2160）し、
+        物理ピクセル指定した 800x450 の切り出しが正しい位置・正しいサイズで得られることを
+        PNG（`auto-DISPLAY1-region.png` / `auto-DISPLAY5-region.png`）で確認した
+      - 既定モード（暗転オーバーレイ＋ドラッグ選択）は目視確認用に用意済み
+
+#### M0の残作業（手作業確認のみ）
+
+コードによる検証は完了しており、以下は実アプリでの貼付確認だけが残っている。
+
+- [ ] `spikes/M0.ClipboardConsole` 実行後、Explorer / Teams / Outlook に Ctrl+V で貼り付けられること
+- [ ] `spikes/M0.DpiOverlay`（引数なし）でドラッグ選択し、`selected-region.png` が
+      選択した見た目どおりであること（特に175%側と200%側の両方で）
 
 #### M0-1で判明した実装上の注意点（`spikes/M0.CaptureConsole` 実施結果）
 
@@ -169,6 +201,28 @@ UI結合前にテストで固めておく価値が高い。
 9. **`MediaTypeAttributeKeys.MajorType`/`Subtype`等は、`MediaAttributeKey<Guid>`ではなく
    すでに`Guid`型そのもの。** `.Guid`を続けて呼ぶ必要はなく、`IMFAttributes.Set(Guid, T)`に
    直接渡せる。
+
+#### M0-3で判明した実装上の注意点（`spikes/M0.ClipboardConsole` / `spikes/M0.DpiOverlay` 実施結果）
+
+10. **`DPI_AWARENESS` enum に PerMonitorV2 の値は存在しない。**
+    `GetAwarenessFromDpiAwarenessContext` は PerMonitorV2 のコンテキストに対しても
+    `DPI_AWARENESS_PER_MONITOR_AWARE`(=2) を返すため、これだけではV1とV2を区別できない。
+    マニフェストが効いているかの判定には `AreDpiAwarenessContextsEqual` で
+    `DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2`（既定コンテキスト値 `(HANDLE)-4`）と
+    比較する必要がある。（V2が効いていないと誤認して原因調査に入りかけた）
+11. **`UseWPF=true` にすると ImplicitUsings から `System.IO` と `System.Net.Http` が外れる。**
+    `System.Windows.Shapes.Path` 等との衝突を避けるためで、`Path` / `File` が
+    「存在しない」(CS0103) になる。WPF側のファイルでは `using System.IO;` を明示する。
+12. **オーバーレイの配置に WPF の `Left`/`Top`/`Width`/`Height` を使ってはいけない。**
+    これらはDIPであり、混在DPI環境ではどのモニタのDPIで解釈されるかが直感に反する。
+    `SourceInitialized` 後に `SetWindowPos(hwnd, ..., rcMonitor, SWP_NOACTIVATE)` で
+    物理ピクセルのまま置くと、`GetWindowRect` が `rcMonitor` と完全一致する（実測確認済み）。
+13. **`SetClipboardData` に成功した `HGLOBAL` の所有権はクリップボードへ移る。**
+    呼び出し側で `GlobalFree` してはならず、逆に失敗時は自分で解放する必要がある。
+    所有権が移るためプロセス終了後もクリップボードの内容は残る（実測確認済み）。
+14. **`CF_HDROP` だけでなく `Preferred DropEffect`(=`DROPEFFECT_COPY`) も一緒に載せる。**
+    載せないと貼付先によって「移動」と解釈され、ユーザーが保存した録画ファイルが
+    消える危険がある。`RegisterClipboardFormat("Preferred DropEffect")` で取得する。
 
 ### M1：キャプチャ基盤
 
@@ -276,6 +330,71 @@ UI結合前にテストで固めておく価値が高い。
 
 いずれも§10「ライブラリを追加する際は理由を添えて事前に提案する」の理由に該当するため、
 M0着手時に実際に `dotnet add package` する前にこの表を最終確認とする。
+
+### 5-5. M0の実測で判明した原仕様書との齟齬（要判断）
+
+原仕様書§10「§3の技術選定が実際に動かない場合（API制約・パフォーマンス等）は、勝手に代替せず、
+問題点と代替案を提示すること」に該当する。**勝手に代替せず、判断を待つ。**
+
+#### (1) LGPLビルドに libx264 が含まれない → §7「libx264 へ自動フォールバック」が成立しない
+
+固定した `ffmpeg n8.1.2 lgpl-shared` の configuration は
+`--disable-libx264 --disable-libx265`（`--enable-version3` あり、`--enable-gpl` / `--enable-nonfree` なし）。
+libx264 は GPL であり、そもそもLGPLビルドには含められない。
+§3「LGPLビルドを使い、GPLビルドを混入させないこと」と
+§7「ハードウェアエンコーダ非対応機では libx264 (`-preset veryfast`) へ自動フォールバック」は両立しない。
+
+実際に使えるH.264エンコーダ（このビルドで実測列挙）:
+
+| エンコーダ | 種別 | CRF相当の定品質指定 | 2パス |
+|---|---|---|---|
+| `h264_nvenc` | NVIDIA HW | `-rc vbr -cq 20 -b:v 0`（実測OK） | `-multipass fullres`（実測OK） |
+| `h264_qsv` | Intel HW | `-global_quality` | 可 |
+| `h264_amf` | AMD HW | `-rc cqp -qp_i/-qp_p` | 限定的 |
+| `h264_mf` | Media Foundation 経由 | 不可 | 不可 |
+| `libopenh264` | ソフトウェア (BSD-2) | **不可**（`-crf` は黙って無視される） | **不可** |
+
+代替案:
+
+- **(a) フォールバックを `libopenh264` にする（推奨）** — LGPLビルドに同梱済みで追加取得が不要、
+  ライセンスはBSD-2、GPU/ドライバに依存しない純ソフトウェアエンコーダなので
+  「HWエンコーダが無い機械」でも挙動が読める。ただしCRF・2パスが使えないため、
+  ソフトウェア時のみ1パス・ビットレート指定で目標サイズを追い込む必要がある。
+- (b) フォールバックを `h264_mf` にする — Stage1で既に使う機構なので依存は増えないが、
+  結局プラットフォーム側のMFTに依存するため「HWエンコーダが無い機械」での品質・速度が読めない。
+  CRF・2パスも不可。
+- (c) GPLビルドを使って libx264 をそのまま使う — §3の原則に反するため不採用と考える（記録のみ）。
+
+#### (2)「高画質＝CRF 20 の1パス」はエンコーダ依存の指定になる
+
+CRFは libx264 固有の概念。`h264_nvenc` では `-rc vbr -cq 20 -b:v 0` が定品質1パスに相当し、
+実測で動作した。一方ソフトウェアフォールバック時はCRF相当が存在しない。
+§4のプリセット定義は「定品質指定が使えるならそれを使い、使えない場合は十分高いビットレート指定にする」
+という読み替えが必要。**逆算式そのもの（メール用/標準）は影響を受けない。**
+
+#### (3) 同梱ffmpegの実サイズ 137.4MB → §3「不要なエンコーダを削ったビルドを使うこと」と乖離
+
+`ffplay.exe` / `doc` / `include` / `lib` を捨て、`ffmpeg.exe` の動作に必要なものだけに絞っても
+**137.4MB**（`avcodec-62.dll` 70.9MB / `avfilter-11.dll` 30.0MB / `avformat-62.dll` 22.1MB /
+`swscale-9.dll` 12.7MB / その他）。BtbNビルドは全部入りで、これ以上は削れない。
+（`lgpl` static版は zip 単体で146MBとさらに大きい）
+
+代替案:
+
+- (a) 137MBを受容する。ポータブルzipは150MB前後になる。
+- (b) ffmpegを最小構成で自前ビルドする（H.264/AAC/MP4のみ）。大幅に小さくなるが、
+  クロスビルド環境の構築と維持が必要で、§5-2で「CI向き」を理由にBtbNを選んだ判断と衝突する。
+- (c) Stage2もMedia Foundationで実装し、ffmpeg同梱をやめる。配布は最小になるが、
+  §4でffmpegを選んだ理由（正確なトリム・目標サイズ逆算・2パス）を自前で作ることになる。
+
+MVPとしては(a)が素直だが、「配って使ってもらう」性格上150MBのzipが導入障壁になるなら
+(b)を検討する価値がある。**判断待ち。**
+
+#### (4) 検証機に .NET 8 SDK が入っていない
+
+SDKは 9.0.308 / 10.0.400 のみ。`net8.0-windows*` のビルドはSDK10のロールフォワードで通っているが、
+self-contained / ReadyToRun / WPF まで含めて§3の「.NET 8」で通すなら、
+.NET 8 SDK を入れるか、ターゲットを上げるかの判断が必要。
 
 ---
 
