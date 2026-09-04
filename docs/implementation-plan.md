@@ -10,9 +10,11 @@
 1. 原則5「文章で判断が割れそうな箇所」を洗い出し、調査に基づいて決定する（→ §5）
 2. マイルストーン（M1〜M5）を、実際にコミット単位で進められるタスクまで分解する
 
-**現在の状態：M0（技術検証スパイク）はコード検証を完了。残っているのは手作業の貼付/目視確認と、
-§5-5に挙げた原仕様書との齟齬3件の判断。`src/` 以下の本実装はまだ未着手で、
-M1着手には §5-5(1)(3) の判断が必要。**
+**現在の状態：M0（技術検証スパイク）はコード検証を完了し、§5-5に挙げた原仕様書との齟齬4件は
+2026-09-04に判断済み（→ §5-5、原仕様書へ反映済み）。残っているのは手作業の貼付/目視確認のみ。
+`src/` 以下の本実装はまだ未着手だが、M1（キャプチャ基盤）は着手可能な状態。
+Stage2の実装手段（Media Foundation単体か ffmpeg同梱か）だけが未確定で、M3の着手前に
+`M0-4` スパイクで確定させる。**
 
 ---
 
@@ -48,11 +50,11 @@ Tottepeta.sln
 |---|---|---|
 | `IScreenCapturer` | ウィンドウ/範囲/全画面のキャプチャ開始・停止・一時停止 | Tottepeta.Windows (WGC) |
 | `IRecordingEncoder` | Stage1: 等倍・fps24でのリアルタイムH.264収録 | Tottepeta.Windows (Media Foundation SinkWriter) |
-| `IExportTranscoder` | Stage2: トリム確定後のffmpeg本エンコード | Tottepeta.Windows (ffmpeg プロセス起動ラッパー) |
+| `IExportTranscoder` | Stage2: トリム確定後の本エンコード＋サイズガード再エンコード | Tottepeta.Windows（実装手段はM0-4で確定：MF単体 or ffmpegプロセス起動ラッパー） |
 | `IBitrateCalculator` | プリセット→目標ビットレート逆算（純粋関数） | Tottepeta.Core |
 | `ICursorOverlayRenderer` | カーソル位置・クリック状態をフレームに合成 | Tottepeta.Windows |
 | `IClipboardFileWriter` | `CF_HDROP` でのファイルコピー | Tottepeta.Windows |
-| `IHardwareEncoderProbe` | HWエンコーダ利用可否の判定とlibx264フォールバック | Tottepeta.Windows |
+| `IHardwareEncoderProbe` | HWエンコーダMFTの有無の記録（診断用）。**フォールバックは駆動しない** — MFがHW MFT→OS内蔵MFTを自動選択するため | Tottepeta.Windows |
 
 `Tottepeta.Core` に置くデータ契約（値オブジェクト）:
 
@@ -60,7 +62,9 @@ Tottepeta.sln
 - `RecordingSession`（一時ファイルパス、開始時刻、状態）
 - `TrimRange`（開始/終了タイムスタンプ）
 - `ExportPreset`（メール用 / 標準 / 高画質、上限バイト数）
-- `ExportPlan`（`IBitrateCalculator` の出力：video_bitrate, fps, audio_bitrate, 見積もりサイズ）
+- `ExportPlan`（`IBitrateCalculator` の出力：video_bitrate, fps, audio_bitrate, 定品質値, 見積もりサイズ）
+  **`ExportPlan` はエンコーダ非依存の値オブジェクトに保つ。** ffmpegの引数文字列やMFのICodecAPI GUIDを
+  `Tottepeta.Core` に漏らさない。これがM0-4でどちらに転んでも実行系を差し替えられる条件。
 
 ---
 
@@ -78,7 +82,8 @@ Tottepeta.sln
         → 300kbps未満ならfps 24→15で再計算（解像度は変更しない）
         → それでも収まらない場合は「録画が長すぎます」表示のみ、自動でどうにかしない
    → IExportTranscoder.Export(tempFile, TrimRange, ExportPlan)
-        → ffmpeg起動、-pix_fmt yuv420p / -movflags +faststart 固定
+        → H.264(yuv420p) + AAC / MP4、moov先頭(faststart相当)固定
+        → 出力サイズを実測し、上限超過なら bitrate * (target/actual) で1回だけ再エンコード（サイズガード）
    → 完了画面
         → IClipboardFileWriter.Copy(outputPath)
 ```
@@ -121,12 +126,13 @@ UI結合前にテストで固めておく価値が高い。
       3840x2160/30fps/2秒のMP4を生成。`ffprobe`で`h264, yuv420p, avg_frame_rate=30/1,
       duration=2.000000, nb_frames=60, probe_score=100`を確認し、正当なMP4であることを検証した。
 - [x] BtbN/FFmpeg-Builds の `lgpl-shared`（§5-2で決定、バージョンタグ固定）を実際にダウンロードし、
-      `-pix_fmt yuv420p -movflags +faststart` でのCRFエンコードをコマンドラインで検証 → 実施。
+      `-pix_fmt yuv420p -movflags +faststart` での定品質エンコードをコマンドラインで検証 → 実施。
       取得は `tools/fetch-ffmpeg.ps1`（リリースタグ + アセット名 + SHA256 を固定）で再現可能にした。
       `-movflags +faststart` は `ftyp` → `moov` → `mdat` の順になることをバイナリで確認、
       `-ss`/`-to` での再エンコードトリムが `duration=3.000000 / nb_frames=72 (24fps)` と
       きっかり一致すること、`h264 (yuv420p) + aac 96k / MP4` が生成されることを `ffprobe` で確認した。
-      **ただしCRFエンコードは検証の結果「このビルドでは成立しない」ことが判明した。§5-5参照。**
+      **ただし「CRF」という指定自体は libx264 固有であり、このビルドでは使えないことが判明した。
+      代わりに各エンコーダの定品質モードを使う（§5-5(2)）。**
 - [x] `CF_HDROP` でのクリップボードファイルコピーをコンソールから検証（Explorer / Teams / Outlook 貼付確認）
       → `spikes/M0.ClipboardConsole`。`DROPFILES`（`fWide=1`・パス列はダブルnull終端）+
       `Preferred DropEffect = DROPEFFECT_COPY` を `GlobalAlloc(GMEM_MOVEABLE)` で載せる実装で、
@@ -154,6 +160,8 @@ UI結合前にテストで固めておく価値が高い。
 - [ ] `spikes/M0.ClipboardConsole` 実行後、Explorer / Teams / Outlook に Ctrl+V で貼り付けられること
 - [ ] `spikes/M0.DpiOverlay`（引数なし）でドラッグ選択し、`selected-region.png` が
       選択した見た目どおりであること（特に175%側と200%側の両方で）
+
+なお3スパイクは `net10.0`（§5-5(4)の決定）へTFMを上げた状態でビルド・実行を再確認済み。
 
 #### M0-1で判明した実装上の注意点（`spikes/M0.CaptureConsole` 実施結果）
 
@@ -224,11 +232,57 @@ UI結合前にテストで固めておく価値が高い。
     載せないと貼付先によって「移動」と解釈され、ユーザーが保存した録画ファイルが
     消える危険がある。`RegisterClipboardFormat("Preferred DropEffect")` で取得する。
 
+#### M0-4で判明した実装上の注意点（同梱ffmpegでのエンコーダ実測）
+
+15. **`h264_mf` は定品質（CRF相当）エンコードが使える。** 当初「不可」と記録していたが誤りだった。
+    `-rate_control quality -quality <0-100>` が実際に効く（1080p24/10秒/`testsrc2` で
+    `-quality 20` → 2.43Mbps、`-quality 90` → 14.8Mbps とスケールする）。
+    しかも `-hw_encoding` の既定は `false` なので、**この数字はMicrosoftのソフトウェアH.264 MFTが出したもの**。
+    つまり「HWエンコーダが無い機械」の挙動は実測できており、読めないわけではない。
+    → MFから直接使う場合は `AVEncCommonRateControlMode = Quality` + `AVEncCommonQuality` が対応する。
+16. **目標ビットレート指定はどのエンコーダでも当たらない。** `-b:v 440k` 指定での実測（1080p24/10秒/`testsrc2`）:
+    `h264_nvenc -rc vbr`（`-maxrate 600k`付き）884kbps＝約2.0倍（`-bufsize`未指定のためmaxrateすら超過）、
+    `h264_qsv` 895kbps＝約2.0倍、`h264_mf -rate_control cbr` 2.59Mbps＝約5.9倍、
+    `u_vbr` 3.84Mbps＝約8.7倍。同条件で「静止1フレームを10秒」にすると nvenc 106kbps / mf(q20) 237kbps まで落ちる。
+    → **コンテンツ依存で桁が動くため、§4の逆算式だけでは目標サイズを保証できない。**
+    サイズガード再エンコード（原仕様書§4）が必須。スライド録画（3分/メール用10MB → 逆算347kbps）は
+    静止側なので余裕で収まるが、スクロールや動画再生を撮られた場合に効く。
+17. **`h264_mf` には `-scenario display_remoting` / `archive` という画面コンテンツ向けのヒントがある。**
+    画面録画そのもののシナリオなので、原則4（文字が滲んだら失格）に効く可能性がある。M1で実測して採否を決める。
+18. **同梱ffmpegの `lgpl-shared` ビルドには `drawtext` が入っている**（libfreetype有効）。
+    受け入れ基準「12ptの本文テキストが判読できる」のテスト素材を機械的に生成できるので、
+    ffmpegを配布同梱しない判断になっても開発ツールとしては残す価値がある。
+19. **3スパイクは `net10.0` でビルド・実行を再確認済み**（§5-5(4)）。M0-1〜M0-3で踏んだWinRT相互運用の
+    落とし穴（素の`[ComImport]`キャスト不可・実IID指定・`CreateFreeThreaded`・`WindowsCreateString`手動）は
+    CsWinRTのバージョンが変わっても同じ対処のままで通った。WPF + PerMonitorV2 + 混在DPIの一致確認も再現した。
+
+#### M0-4：Stage2実装手段の確定（M3着手前に実施）
+
+§5-5(3)の判断に必要な検証。**下の3点すべてが通れば Media Foundation 単体（ffmpeg同梱なし）、
+どれか1つでも落ちたら ffmpeg 同梱（137MB受容）で確定する。**
+
+- [ ] `IMFSourceReader` で自前のtemp MP4をデコードし、トリム開始位置へシークできること
+      （`SetCurrentPosition` 後にフレームを捨ててトリム開始に合わせ、PTSを0から再採番。
+      再エンコードするのでフレーム単位の正確さは自分で担保できる）
+- [ ] `MF_MPEG4SINK_MOOV_BEFORE_MDAT` で `ftyp` → `moov` → `mdat` のバイト順になること
+      （`-movflags +faststart` 相当。M0-1と同じくバイナリを直接見て確認する）
+- [ ] AAC encoder MFT で 96kbps の音声トラックを同一MP4に多重化できること
+
+あわせて測っておくもの（判断は左右しないが、M3の設計に効く）:
+
+- [ ] 定品質モード（`AVEncCommonRateControlMode = Quality` + `AVEncCommonQuality`）が
+      HW MFT / OS内蔵MFT の両方で効くか
+- [ ] 目標ビットレート指定（`AVEncCommonMeanBitRate`）の実測誤差と、サイズガード再エンコードが1回で収束するか
+
 ### M1：キャプチャ基盤
 
+- [ ] `Tottepeta.sln` と3プロジェクトの作成（TFMは `net10.0-windows10.0.19041.0`。§5-5(4)）
 - [ ] `IScreenCapturer` / `IRecordingEncoder` インターフェース定義（Tottepeta.Core）
 - [ ] WGCベースの全画面キャプチャ実装（Tottepeta.Windows）
 - [ ] SinkWriterラッパー実装（等倍・fps24固定・高ビットレート可変品質）
+      `MF_READWRITE_ENABLE_HARDWARE_TRANSFORMS=1` を立てる（HW MFT優先、無ければOS内蔵MFTへMFが自動フォールバック）
+- [ ] `-scenario display_remoting` 相当のヒント（MFでは `AVEncVideoContentType` / `eAVEncVideoContentType_FixedCameraAngle` 等）が
+      画面コンテンツの文字可読性に効くかを実測して採否を決める（原則4）
 - [ ] 一時ファイル出力先の作成・24時間超過分の起動時クリーンアップ
 - [ ] 最小UI（ボタン1つで録画開始→停止→MP4保存）で疎通確認
 
@@ -245,7 +299,9 @@ UI結合前にテストで固めておく価値が高い。
 ### M3：書き出しパイプライン
 
 - [ ] `IBitrateCalculator` 実装＋単体テスト（§3参照、UI結合前に完了させる）
-- [ ] `IExportTranscoder`（ffmpegプロセス起動、進捗パース）実装
+- [ ] **M0-4 の結果で Stage2 の実装手段を確定させる（§5-5(3)）**
+- [ ] `IExportTranscoder` 実装（MF単体 or ffmpegプロセス起動＋進捗パース）
+- [ ] サイズガード再エンコード（出力サイズ実測 → 超過時のみ1回再試行、UIは進捗のみ）
 - [ ] プリセット3種のUI（各ボタンに予想ファイルサイズ表示、トリム変更時に再計算）
 - [ ] 「収まらない場合」のエラーメッセージ表示
 
@@ -260,7 +316,8 @@ UI結合前にテストで固めておく価値が高い。
 
 - [ ] マイク音声収録（既定デバイスのみ、デバイス選択UIなし）
 - [ ] `GetCursorPos` + `GetAsyncKeyState` 60Hzポーリングによるカーソル/クリック合成描画
-- [ ] `IHardwareEncoderProbe` によるlibx264自動フォールバック（`-preset veryfast`、UI表示なし）
+- [ ] HWエンコーダ非対応機での動作確認（MFがOS内蔵ソフトウェアMFTを自動選択すること、UI表示が出ないこと）
+      ※ libx264フォールバックの実装は不要になった（§5-5(1)）
 - [ ] ポータブルzipビルド（単一exe + 隣接ffmpeg + ライセンス表記ファイル）
 - [ ] 非機能要件の実測（起動2秒以内、CPU使用率、管理者権限不要の確認）
 
@@ -311,7 +368,7 @@ UI結合前にテストで固めておく価値が高い。
      一方WPFの `MouseEventArgs` 等は各ウィンドウのDPIに応じたDIP（デバイス非依存ピクセル）を返すため、
      モニタごとにDPIが異なる環境（原則の対象）ではそのまま混在させると範囲選択とキャプチャ結果がズレる。
    - **結論：**
-     - アプリマニフェストで `dpiAwareness` を `PerMonitorV2` に設定する（.NET 8 / WPFは標準サポート）。
+     - アプリマニフェストで `dpiAwareness` を `PerMonitorV2` に設定する（.NET / WPFは標準サポート）。
      - 範囲選択の暗転オーバーレイは、モニタ毎の `MONITORINFO.rcMonitor`（物理ピクセル）を基準に
        モニタごとに1枚ずつオーバーレイウィンドウを生成する（全モニタをまたぐ単一ウィンドウにしない）。
      - ドラッグ選択の座標取得はWPFのルーテッドイベントではなく `GetCursorPos`（物理ピクセル）を基準にし、
@@ -323,78 +380,96 @@ UI結合前にテストで固めておく価値が高い。
 
 | パッケージ | バージョン目安 | ライセンス | 用途 |
 |---|---|---|---|
-| CsWinRT（Windows SDK標準投影） | .NET 8同梱 | MIT | WGCのWinRT API呼び出し |
+| CsWinRT（Windows SDK標準投影） | .NET 10同梱 | MIT | WGCのWinRT API呼び出し |
 | Vortice.MediaFoundation | 3.8.3系 | MIT | Media Foundation SinkWriter |
 | Vortice.DirectX / Vortice.Direct3D11 | 3.8.3系（Vortice.MediaFoundationと揃える） | MIT | DXGIテクスチャ相互運用 |
-| ffmpeg (BtbN lgpl-shared, タグ固定) | 実装時点の最新安定タグ | LGPL 2.1+ | Stage2書き出し |
+| ffmpeg (BtbN lgpl-shared, タグ固定) | `n8.1.2` (取得済み) | LGPL 2.1+ | **配布同梱は未確定（M0-4）。確定まで開発時の検証ツールとして使う**（`ffprobe`で受け入れ基準の機械検証、`drawtext`で12pt文字テスト素材の生成） |
 
 いずれも§10「ライブラリを追加する際は理由を添えて事前に提案する」の理由に該当するため、
 M0着手時に実際に `dotnet add package` する前にこの表を最終確認とする。
 
-### 5-5. M0の実測で判明した原仕様書との齟齬（要判断）
+### 5-5. M0の実測にもとづく原仕様書の修正（2026-09-04 決定済み）
 
-原仕様書§10「§3の技術選定が実際に動かない場合（API制約・パフォーマンス等）は、勝手に代替せず、
-問題点と代替案を提示すること」に該当する。**勝手に代替せず、判断を待つ。**
+原仕様書§10「§3の技術選定が実際に動かない場合は、勝手に代替せず、問題点と代替案を提示すること」に従って
+提示した4件について判断を得た。原仕様書 `screenrec-spec.md` へ反映済み。
 
-#### (1) LGPLビルドに libx264 が含まれない → §7「libx264 へ自動フォールバック」が成立しない
+#### (1) H.264エンコーダ → 決定：**「HWエンコーダMFT → OS内蔵ソフトウェアH.264 MFT」の2段のみ。libx264 も libopenh264 も使わない**
 
-固定した `ffmpeg n8.1.2 lgpl-shared` の configuration は
-`--disable-libx264 --disable-libx265`（`--enable-version3` あり、`--enable-gpl` / `--enable-nonfree` なし）。
-libx264 は GPL であり、そもそもLGPLビルドには含められない。
-§3「LGPLビルドを使い、GPLビルドを混入させないこと」と
-§7「ハードウェアエンコーダ非対応機では libx264 (`-preset veryfast`) へ自動フォールバック」は両立しない。
+固定した `ffmpeg n8.1.2 lgpl-shared` の configuration は `--disable-libx264 --disable-libx265` であり、
+libx264（GPL）はそもそもLGPLビルドに含められない。原仕様書§7の「libx264 (`-preset veryfast`) へ自動フォールバック」は
+§3「GPLビルドを混入させないこと」と両立しないため、フォールバック方針そのものを差し替えた。
 
-実際に使えるH.264エンコーダ（このビルドで実測列挙）:
+**採用理由（これが決定的）：アプリはStage1の収録でも既にMFのH.264エンコードへ全面依存している。**
+`h264_mf`（OS内蔵MFT）が動かない機械では録画そのものが成立しないので、Stage2にだけ
+libx264 / libopenh264 を積んでも守れる環境が1つも増えない。
 
-| エンコーダ | 種別 | CRF相当の定品質指定 | 2パス |
-|---|---|---|---|
-| `h264_nvenc` | NVIDIA HW | `-rc vbr -cq 20 -b:v 0`（実測OK） | `-multipass fullres`（実測OK） |
-| `h264_qsv` | Intel HW | `-global_quality` | 可 |
-| `h264_amf` | AMD HW | `-rc cqp -qp_i/-qp_p` | 限定的 |
-| `h264_mf` | Media Foundation 経由 | 不可 | 不可 |
-| `libopenh264` | ソフトウェア (BSD-2) | **不可**（`-crf` は黙って無視される） | **不可** |
+副次的な理由:
 
-代替案:
+- 原仕様書§7の「HWエンコーダ非対応機では自動フォールバックし、UIには何も表示しない」は、SinkWriterに
+  `MF_READWRITE_ENABLE_HARDWARE_TRANSFORMS=1` を立てるだけで**MF自身がHW MFT→ソフトウェアMFTを自動選択する**ため、
+  実装コードゼロで満たせる。`IHardwareEncoderProbe` はフォールバックを駆動しない（診断用に残すだけ）。
+- libopenh264 の「BSD-2だから安全」は成立しない。Ciscoの特許ロイヤリティ免除はCisco自身の配布バイナリにしか及ばず、
+  第三者（BtbN）がビルドしたものには適用されない。`h264_mf` ならWindowsのライセンスでカバーされ、論点自体が消える。
+- H.264エンコード経路がGPUベンダのSDKとWindows本体だけに閉じ、配布物にコピーレフトの制約が入らない。
 
-- **(a) フォールバックを `libopenh264` にする（推奨）** — LGPLビルドに同梱済みで追加取得が不要、
-  ライセンスはBSD-2、GPU/ドライバに依存しない純ソフトウェアエンコーダなので
-  「HWエンコーダが無い機械」でも挙動が読める。ただしCRF・2パスが使えないため、
-  ソフトウェア時のみ1パス・ビットレート指定で目標サイズを追い込む必要がある。
-- (b) フォールバックを `h264_mf` にする — Stage1で既に使う機構なので依存は増えないが、
-  結局プラットフォーム側のMFTに依存するため「HWエンコーダが無い機械」での品質・速度が読めない。
-  CRF・2パスも不可。
-- (c) GPLビルドを使って libx264 をそのまま使う — §3の原則に反するため不採用と考える（記録のみ）。
+**残るリスク（記録）：** 低ビットレートでの文字の可読性は libx264 veryfast が明確に最良で、そこを捨てた判断になる。
+受け入れ基準「1080p・3分・メール用10MBで12pt本文が判読できる」を実測で落とした場合はここへ戻る。
+ただし静止スライドは実測で目標を大幅に下回る（M0-4注意点16）ため、通る見込みは高いと見ている。
 
-#### (2)「高画質＝CRF 20 の1パス」はエンコーダ依存の指定になる
+なお M0検証時点の `spikes/M0.CaptureConsole` は `MF_READWRITE_ENABLE_HARDWARE_TRANSFORMS` を立てていないため、
+あの3840x2160のMP4はOS内蔵ソフトウェアMFTが出力したものである。M1で本実装する際にフラグを立てる。
 
-CRFは libx264 固有の概念。`h264_nvenc` では `-rc vbr -cq 20 -b:v 0` が定品質1パスに相当し、
-実測で動作した。一方ソフトウェアフォールバック時はCRF相当が存在しない。
-§4のプリセット定義は「定品質指定が使えるならそれを使い、使えない場合は十分高いビットレート指定にする」
-という読み替えが必要。**逆算式そのもの（メール用/標準）は影響を受けない。**
+#### (2) 「高画質＝CRF 20 の1パス」 → 決定：**定品質モードに読み替える。全経路で定品質が使える**
 
-#### (3) 同梱ffmpegの実サイズ 137.4MB → §3「不要なエンコーダを削ったビルドを使うこと」と乖離
+CRFは libx264 固有の概念なので使わない。当初「`h264_mf` は定品質不可」と記録していたが、実測の結果**誤り**だった
+（M0-4注意点15）。使う可能性のある全経路に定品質モードがある:
 
-`ffplay.exe` / `doc` / `include` / `lib` を捨て、`ffmpeg.exe` の動作に必要なものだけに絞っても
-**137.4MB**（`avcodec-62.dll` 70.9MB / `avfilter-11.dll` 30.0MB / `avformat-62.dll` 22.1MB /
-`swscale-9.dll` 12.7MB / その他）。BtbNビルドは全部入りで、これ以上は削れない。
-（`lgpl` static版は zip 単体で146MBとさらに大きい）
+| 経路 | 定品質指定 |
+|---|---|
+| MFから直接（HW MFT / OS内蔵MFT 共通） | `AVEncCommonRateControlMode = eAVEncCommonRateControlMode_Quality` + `AVEncCommonQuality` |
+| `h264_nvenc` | `-rc vbr -cq 20 -b:v 0`（実測OK） |
+| `h264_qsv` | `-global_quality 20` |
+| `h264_amf` | `-rc cqp -qp_i 20 -qp_p 20` |
+| `h264_mf` | `-rate_control quality -quality <0-100>`（実測OK） |
 
-代替案:
+**逆算式そのもの（メール用/標準）は影響を受けない。** ただし2パスVBRは `h264_nvenc` 以外で使えないため廃止し、
+サイズガード再エンコードへ差し替えた（M0-4注意点16、原仕様書§4）。
 
-- (a) 137MBを受容する。ポータブルzipは150MB前後になる。
-- (b) ffmpegを最小構成で自前ビルドする（H.264/AAC/MP4のみ）。大幅に小さくなるが、
-  クロスビルド環境の構築と維持が必要で、§5-2で「CI向き」を理由にBtbNを選んだ判断と衝突する。
-- (c) Stage2もMedia Foundationで実装し、ffmpeg同梱をやめる。配布は最小になるが、
-  §4でffmpegを選んだ理由（正確なトリム・目標サイズ逆算・2パス）を自前で作ることになる。
+#### (3) 同梱ffmpegの実サイズ 137.4MB → 決定：**`M0-4` の結果で確定する（M3着手前）**
 
-MVPとしては(a)が素直だが、「配って使ってもらう」性格上150MBのzipが導入障壁になるなら
-(b)を検討する価値がある。**判断待ち。**
+`ffplay.exe` / `doc` / `include` / `lib` を捨てても137.4MB（`avcodec-62.dll` 70.9MB / `avfilter-11.dll` 30.0MB /
+`avformat-62.dll` 22.1MB / `swscale-9.dll` 12.7MB / その他）。BtbNビルドは全部入りでこれ以上削れず、
+原仕様書§3「不要なエンコーダを削ったビルドを使うこと」を満たせない。
 
-#### (4) 検証機に .NET 8 SDK が入っていない
+**(1)を決めた結果、ffmpeg同梱の根拠はかなり薄くなった。** ffmpegが実際に担っているのは
+「正確なトリム・AAC・faststart・進捗」だけで、2パスは `h264_nvenc` 以外で使えず、サイズ保証も結局
+アプリ側のサイズガードが必要になった。一方 MF単体にすればStage1と同じ機構でHWエンコードが自動的に乗り、
+エンコーダごとの引数マトリクス（`-cq` / `-global_quality` / `-qp_i`）も消え、同梱0MB・外部プロセス0・
+同梱ライセンス表記0になる。
 
-SDKは 9.0.308 / 10.0.400 のみ。`net8.0-windows*` のビルドはSDK10のロールフォワードで通っているが、
-self-contained / ReadyToRun / WPF まで含めて§3の「.NET 8」で通すなら、
-.NET 8 SDK を入れるか、ターゲットを上げるかの判断が必要。
+未検証なのは MF側の3点（SourceReaderシーク / `MF_MPEG4SINK_MOOV_BEFORE_MDAT` / AAC encoder MFT）だけなので、
+**半日規模の `M0-4` スパイクで検証してから確定する**（§4 M0-4 参照）。3点とも通ればMF単体、
+どれか落ちたら ffmpeg 同梱で137MB受容（当初案(a)）。自前最小ビルド（当初案(b)）は、CI維持コストの割に
+上振れが小さいため採らない。
+
+どちらに転んでも `tools/fetch-ffmpeg.ps1` と `tools/ffmpeg/` は**開発時の検証ツールとして残す**
+（`ffprobe`で受け入れ基準を機械検証、`drawtext`で12pt文字のテスト素材を生成）。
+配布同梱と開発利用を切り分ける。
+
+#### (4) .NET 8 → 決定：**`net10.0-windows10.0.19041.0` に上げる（検証済み）**
+
+**.NET 8 のサポートは 2026-11-10 に終了する**（あと約2ヶ月）。今からMVPを net8.0 で作ると、
+リリース時点でEOLのランタイムを配布することになる。.NET 10 はLTSで2028-11まで。
+検証機のSDKが 9.0.308 / 10.0.400 のみという問題も同時に解消する。
+
+CsWinRTのバージョンが変わるためM0の相互運用検証をやり直す必要があったが、**実施して全て通った**:
+
+- 3スパイク（`M0.CaptureConsole` / `M0.ClipboardConsole` / `M0.DpiOverlay`）のTFMを `net10.0` に変更してビルド成功
+- `M0.CaptureConsole`: MFTEnumEx（NVIDIA / Intel QSV の列挙）、`CreateForMonitor` での3840x2160キャプチャ、
+  SinkWriterでのMP4生成（2,091,937バイト）がすべて再現
+- `M0.DpiOverlay`: `PER_MONITOR_AWARE_V2` 判定、混在DPI（192dpi/200% と 168dpi/175%）での
+  `GetWindowRect` == `rcMonitor` 一致（両モニタMATCH）、`PixelsPerDip` 2.0 / 1.75 が再現
+- `M0.ClipboardConsole`: `CF_HDROP` + `Preferred DropEffect` の設定と読み戻しが再現
 
 ---
 
