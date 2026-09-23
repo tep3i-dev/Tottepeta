@@ -61,7 +61,7 @@ public sealed class AppController
 
     private Task<CaptureTarget?> PickWindow()
     {
-        var picker = new WindowPickerWindow(_services.Settings);
+        var picker = new WindowPickerWindow();
         return Task.FromResult<CaptureTarget?>(picker.ShowDialog() == true ? picker.Selected : null);
     }
 
