@@ -144,6 +144,55 @@ public class RecordingPipelineTests
         Assert.InRange(result.Duration.TotalSeconds, 2.0, 2.1);
     }
 
+    private sealed class FakeAudio : IAudioCapturer
+    {
+        public AudioDataHandler? Handler;
+        public AudioFormat Format { get; } = new(48_000, 1);
+        public void Start(AudioDataHandler onData) => Handler = onData;
+        public void Stop() { }
+        public void Dispose() { }
+    }
+
+    private sealed class AudioRecorder : IRecordingEncoder
+    {
+        public readonly List<(TimeSpan Ts, int Length, bool Silent)> Chunks = [];
+        public void Open(string outputPath, RecordingFormat format) { }
+        public void WriteVideoFrame(ReadOnlySpan<byte> bgra, int stride, TimeSpan ts, TimeSpan dur) { }
+        public void WriteAudio(ReadOnlySpan<byte> pcm, TimeSpan ts) => Chunks.Add((ts, pcm.Length, !pcm.ContainsAnyExcept((byte)0)));
+        public void Close() { }
+        public void Dispose() { }
+    }
+
+    [Fact]
+    public void LateMicrophone_IsPaddedWithSilence_SoAudioStaysOnVideoClock()
+    {
+        var now = TimeSpan.Zero;
+        var capturer = new FakeCapturer();
+        var audio = new FakeAudio();
+        var encoder = new AudioRecorder();
+        using var pipeline = new RecordingPipeline(capturer, encoder, audio: audio, clock: new RecordingClock(() => now));
+        pipeline.Start(new CaptureTarget.Monitor(1, new PixelRect(0, 0, 33, 21), "m"), "out.mp4");
+        capturer.Emit(1);
+
+        // マイクの最初のデータが録画開始 1.1 秒後に 0.1 秒分届く。
+        now = TimeSpan.FromSeconds(1.1);
+        var chunk = new byte[audio.Format.BytesPerSecond / 10];
+        Array.Fill(chunk, (byte)5);
+        audio.Handler!(chunk);
+
+        var silence = encoder.Chunks.Where(c => c.Silent).Sum(c => c.Length);
+        Assert.Equal(audio.Format.BytesPerSecond, silence);                  // 1.0 秒分の無音
+        Assert.Equal(TimeSpan.FromSeconds(1), encoder.Chunks[^1].Ts);       // 実データは t=1.0 から
+        Assert.False(encoder.Chunks[^1].Silent);
+
+        // 間隔どおりに届いた次のデータには無音を挟まない。
+        now = TimeSpan.FromSeconds(1.2);
+        audio.Handler!(chunk);
+        Assert.Equal(TimeSpan.FromSeconds(1.1), encoder.Chunks[^1].Ts);
+        Assert.Equal(audio.Format.BytesPerSecond, encoder.Chunks.Where(c => c.Silent).Sum(c => c.Length));
+        pipeline.Stop();
+    }
+
     private static void SpinUntil(Func<bool> condition)
     {
         Assert.True(SpinWait.SpinUntil(condition, TimeSpan.FromSeconds(5)), "timed out");
