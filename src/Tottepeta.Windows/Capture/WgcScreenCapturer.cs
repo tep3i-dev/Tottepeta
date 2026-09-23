@@ -78,7 +78,8 @@ public sealed class WgcScreenCapturer : IScreenCapturer
     {
         const string sessionType = "Windows.Graphics.Capture.GraphicsCaptureSession";
         // カーソルは映像に焼き込まない。含めるかどうかは書き出し時に選び、軌跡から合成する。
-        if (ApiInformation.IsPropertyPresent(sessionType, nameof(GraphicsCaptureSession.IsCursorCaptureEnabled)))
+        // Windows 10 2004（19041）以降のみ。バージョン判定はコード解析（CA1416）が理解できる形で書く。
+        if (OperatingSystem.IsWindowsVersionAtLeast(10, 0, 19041))
             session.IsCursorCaptureEnabled = false;
         // 黄色いキャプチャ枠は出さない（録画範囲の明示は自前の赤枠で行う）。Windows 11 以降のみ。
         if (ApiInformation.IsPropertyPresent(sessionType, nameof(GraphicsCaptureSession.IsBorderRequired)))
