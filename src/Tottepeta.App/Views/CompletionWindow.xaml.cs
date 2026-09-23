@@ -43,5 +43,14 @@ public partial class CompletionWindow : Window
         Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{_path}\"") { UseShellExecute = true });
     }
 
+    /// <summary>「閉じる」で閉じた（アプリを終了する）。それ以外の閉じ方はランチャーへ戻る。</summary>
+    public bool ExitRequested { get; private set; }
+
     private void OnNewRecording(object sender, RoutedEventArgs e) => Close();
+
+    private void OnExit(object sender, RoutedEventArgs e)
+    {
+        ExitRequested = true;
+        Close();
+    }
 }

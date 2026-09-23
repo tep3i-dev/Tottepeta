@@ -127,9 +127,9 @@ int Record(CaptureTarget target, double seconds, bool mic)
         var ffmpeg = FfmpegLocator.Find()!;
         var trim = TrimRange.Full(result.Duration);
         var audioPaths = result.AudioTracks.Select(t => t.Path).ToList();
-        var plan = new BitrateCalculator().Calculate(ExportPreset.Mail, trim.Duration, audioPaths.Count > 0, result.VideoSize).Plan!;
+        var plan = new ExportPlanner().Plan(ExportPreset.Mail, trim.Duration, audioPaths.Count > 0 ? 1 : 0, result.VideoSize, null).Plan!;
         new FfmpegExportTranscoder(ffmpeg, Path.Combine(tempRoot, "work"))
-            .ExportAsync(new ExportRequest(result.TempFilePath, audioPaths, exportPath, trim, plan, result.Cursor), null, CancellationToken.None).GetAwaiter().GetResult();
+            .ExportAsync(new ExportRequest(result.TempFilePath, result.VideoSize, audioPaths, exportPath, trim, plan, result.Cursor), null, CancellationToken.None).GetAwaiter().GetResult();
         Console.WriteLine($"  exported with cursor: {exportPath}");
     }
     return 0;
@@ -142,15 +142,15 @@ async Task<int> Export(string input, string presetName, string output, IReadOnly
 
     var probe = await ProbeDuration(ffmpeg, input);
     var trim = TrimRange.Full(probe.Duration);
-    var result = new BitrateCalculator().Calculate(preset, trim.Duration, audioPaths.Count > 0, probe.Size);
+    var result = new ExportPlanner().Plan(preset, trim.Duration, audioPaths.Count > 0 ? 2 : 0, probe.Size, null);
     if (!result.Fits) { Console.Error.WriteLine(result.ErrorMessage); return 2; }
 
     var plan = result.Plan!;
-    Console.WriteLine($"plan: {plan.Mode} fps={plan.Fps} v={plan.VideoBitrateBps / 1000}kbps a={plan.AudioBitrateBps / 1000}kbps est={FileSizeText.Format(plan.EstimatedBytes)}");
+    Console.WriteLine($"plan: {plan.Mode} crf={plan.Crf} fps={plan.Fps} fallback={plan.Fallback?.VideoBitrateBps / 1000}kbps a={plan.AudioBitrateBps / 1000}kbps");
     var sw = Stopwatch.StartNew();
     var transcoder = new FfmpegExportTranscoder(ffmpeg, Path.Combine(tempRoot, "work"));
     int lastPct = -1;
-    await transcoder.ExportAsync(new ExportRequest(input, audioPaths, Path.GetFullPath(output), trim, plan),
+    await transcoder.ExportAsync(new ExportRequest(input, probe.Size, audioPaths, Path.GetFullPath(output), trim, plan),
         new Progress<double>(p => { int pct = (int)(p * 100); if (pct / 10 != lastPct / 10) { lastPct = pct; Console.WriteLine($"  {pct}%"); } }),
         CancellationToken.None);
     Console.WriteLine($"exported: {output} {FileSizeText.Format(new FileInfo(output).Length)} ({new FileInfo(output).Length} bytes) in {sw.Elapsed.TotalSeconds:0.0}s");
@@ -181,9 +181,9 @@ async Task<int> CursorTest(string outDir)
     var transcoder = new FfmpegExportTranscoder(ffmpeg, Path.Combine(tempRoot, "work"));
     foreach (var preset in new[] { ExportPreset.Mail, ExportPreset.HighQuality })
     {
-        var plan = new BitrateCalculator().Calculate(preset, trim.Duration, false, new PixelSize(640, 360)).Plan!;
+        var plan = new ExportPlanner().Plan(preset, trim.Duration, 0, new PixelSize(640, 360), null).Plan!;
         string output = Path.Combine(outDir, $"cursor-{preset.Kind}.mp4");
-        await transcoder.ExportAsync(new ExportRequest(src, [], output, trim, plan, track), null, CancellationToken.None);
+        await transcoder.ExportAsync(new ExportRequest(src, new PixelSize(640, 360), [], output, trim, plan, track), null, CancellationToken.None);
         Console.WriteLine($"exported {output} {FileSizeText.Format(new FileInfo(output).Length)}");
     }
     return 0;

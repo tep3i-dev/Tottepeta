@@ -34,7 +34,7 @@ pwsh build/package.ps1 -FfmpegDir <同梱する ffmpeg のフォルダ> -Version
 ```
 
 `artifacts/` に単一 exe（自己完結）+ `ffmpeg\` + `THIRD-PARTY-NOTICES.md` の zip ができます。
-同梱する ffmpeg のビルドは未確定です（libx264 は GPL のため。プラン §5.2 を参照）。
+同梱する ffmpeg は libx264 を含む GPL ビルドです（別の実行ファイルとして同梱。プラン §5.2-1 を参照）。配布時は `ffmpeg\` に LICENSE とソースコードの入手方法を入れてください。
 
 ## 依存ライブラリ
 

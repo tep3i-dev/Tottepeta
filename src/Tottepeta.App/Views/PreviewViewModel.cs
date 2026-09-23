@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
 using Tottepeta.App.Services;
+using Tottepeta.Core.Capture;
 using Tottepeta.Core.Export;
 using Tottepeta.Core.Recording;
 
@@ -32,9 +33,13 @@ public sealed class PresetOption : INotifyPropertyChanged
     {
         Result = result;
         Fits = result.Fits;
-        SizeText = result.Plan is { } plan
-            ? (Preset.MaxBytes is null ? "約 " : "最大 ") + FileSizeText.Format(plan.EstimatedBytes)
-            : "収まりません";
+        // 予想サイズは解析の結果から出す。解析が終わるまでは「見積もり中」（保存はできる）。
+        SizeText = result.Plan switch
+        {
+            null => "収まりません",
+            { EstimatedBytes: { } bytes } => "約 " + FileSizeText.Format(bytes),
+            _ => "見積もり中…",
+        };
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;
@@ -47,23 +52,30 @@ public sealed class PresetOption : INotifyPropertyChanged
     }
 }
 
-/// <summary>プレビュー/書き出し画面の状態。トリム範囲が変わるたびに各プリセットの予想サイズを逆算し直す。</summary>
+/// <summary>
+/// プレビュー/書き出し画面の状態。予想サイズは録画の解析結果（<see cref="ComplexityProfile"/>）から、
+/// トリム範囲・切り抜き・音声を変えるたびに計算し直す。
+/// </summary>
 public sealed class PreviewViewModel : INotifyPropertyChanged, IDisposable
 {
-    private readonly IBitrateCalculator _calculator;
+    private readonly IExportPlanner _planner;
     private readonly RecordingResult _recording;
     private readonly UserSettings _settings;
     private TrimRange _trim;
     private bool _includeMicrophone = true;
     private bool _includeSystemAudio = true;
+    private bool _cropEnabled;
+    private PixelRect _cropRect;
+    private ComplexityProfile? _profile;
 
-    public PreviewViewModel(IBitrateCalculator calculator, RecordingResult recording, UserSettings settings)
+    public PreviewViewModel(IExportPlanner planner, RecordingResult recording, UserSettings settings)
     {
-        _calculator = calculator;
+        _planner = planner;
         _recording = recording;
         _settings = settings;
         _settings.PropertyChanged += OnSettingsChanged;
         _trim = TrimRange.Full(recording.Duration);
+        _cropRect = new PixelRect(0, 0, recording.VideoSize.Width, recording.VideoSize.Height);
         Presets =
         [
             new PresetOption(ExportPreset.Mail, "メールに添付"),
@@ -96,6 +108,56 @@ public sealed class PreviewViewModel : INotifyPropertyChanged, IDisposable
         get => CanIncludeCursor && _settings.IncludeCursor;
         set => _settings.IncludeCursor = value;
     }
+
+    /// <summary>映像を矩形で切り抜くか。</summary>
+    public bool CropEnabled
+    {
+        get => _cropEnabled;
+        set
+        {
+            if (_cropEnabled == value) return;
+            _cropEnabled = value;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(CropEnabled)));
+            Recalculate();
+        }
+    }
+
+    /// <summary>切り抜き枠（映像のピクセル座標、未補正）。</summary>
+    public PixelRect CropRect
+    {
+        get => _cropRect;
+        set
+        {
+            _cropRect = value;
+            Recalculate();
+        }
+    }
+
+    /// <summary>書き出しに使う切り抜き範囲。切り抜かない（または枠が映像全体）なら null。</summary>
+    public PixelRect? Crop => _cropEnabled ? VideoCrop.Normalize(_cropRect, _recording.VideoSize) : null;
+
+    /// <summary>プリセットごとの書き出しの大きさ（切り抜き・高 DPI の縮小後）。</summary>
+    public PixelSize OutputSizeFor(ExportPreset preset) =>
+        ExportGeometry.OutputSize(_recording.VideoSize, Crop, _recording.DisplayScale, preset);
+
+    /// <summary>予想サイズの解析をする大きさ（メール用・標準と同じ）。高画質はここから換算する。</summary>
+    public PixelSize AnalysisSize => OutputSizeFor(ExportPreset.Standard);
+
+    /// <summary>
+    /// 録画の解析結果。切り抜きが変わると解析し直しになるので、その間は null（予想サイズは「見積もり中」）。
+    /// </summary>
+    public ComplexityProfile? Profile
+    {
+        get => _profile;
+        set
+        {
+            _profile = value;
+            Recalculate();
+        }
+    }
+
+    /// <summary>書き出す音声のチャンネル数。マイクだけならモノラル、PC の音を含めばステレオ。</summary>
+    public int AudioChannels => IncludeSystemAudio ? 2 : IncludeMicrophone ? 1 : 0;
 
     public bool HasMicrophone => _recording.Track(AudioSource.Microphone) is not null;
     public bool HasSystemAudio => _recording.Track(AudioSource.SystemAudio) is not null;
@@ -150,16 +212,23 @@ public sealed class PreviewViewModel : INotifyPropertyChanged, IDisposable
 
     public ExportPlan? SelectedPlan => Selected.Result?.Plan;
 
+    /// <summary>選んだプリセットで書き出す映像の大きさ（切り抜き・縮小後）。</summary>
+    public string SizeText => OutputSizeFor(Selected.Preset).ToString();
+
     private void Recalculate()
     {
         foreach (var p in Presets)
-            p.Update(_calculator.Calculate(p.Preset, _trim.Duration, SelectedAudioPaths.Count > 0, _recording.VideoSize));
+        {
+            var size = OutputSizeFor(p.Preset);
+            long? estimate = _profile?.EstimateVideoBytes(_trim, p.Preset.Crf, size);
+            p.Update(_planner.Plan(p.Preset, _trim.Duration, AudioChannels, size, estimate));
+        }
         Notify();
     }
 
     private void Notify()
     {
-        foreach (var name in new[] { nameof(Selected), nameof(Message), nameof(CanSave), nameof(TrimText), nameof(SelectedPlan) })
+        foreach (var name in new[] { nameof(Selected), nameof(Message), nameof(CanSave), nameof(TrimText), nameof(SelectedPlan), nameof(SizeText) })
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
     }
 

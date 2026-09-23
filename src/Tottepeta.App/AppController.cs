@@ -91,10 +91,13 @@ public sealed class AppController
             return;
         }
 
+        // 高 DPI の画面は、書き出しで 100% 相当まで縮められるよう拡大率を覚えておく。
+        double displayScale = CaptureTargetEnumerator.DisplayScale(target);
         var overlay = new RecordingOverlayWindow(session, target);
         overlay.Finished += (_, result) =>
         {
             session.Pipeline.Dispose();
+            if (result is not null) result = result with { DisplayScale = displayScale };
             if (result is null)
             {
                 ShowLauncher();
@@ -117,7 +120,11 @@ public sealed class AppController
     private void ShowCompletion(string outputPath)
     {
         var done = new CompletionWindow(_services, outputPath);
-        done.Closed += (_, _) => ShowLauncher();
+        done.Closed += (_, _) =>
+        {
+            if (done.ExitRequested) _app.Shutdown();
+            else ShowLauncher();
+        };
         done.Show();
         done.Activate();
     }

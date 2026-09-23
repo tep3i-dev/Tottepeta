@@ -38,6 +38,21 @@ public static class CaptureTargetEnumerator
         return monitors.FirstOrDefault(m => m.Bounds.Contains(point)) ?? monitors[0];
     }
 
+    /// <summary>録画対象があるモニタの拡大率（100% = 1.0）。取れなければ 1.0。</summary>
+    public static double DisplayScale(CaptureTarget target)
+    {
+        nint monitor = target switch
+        {
+            CaptureTarget.Monitor m => m.Handle,
+            CaptureTarget.Region r => r.MonitorHandle,
+            CaptureTarget.Window w => Native.MonitorFromWindow(w.Handle, Native.MONITOR_DEFAULTTONEAREST),
+            _ => 0,
+        };
+        return monitor != 0 && Native.GetDpiForMonitor(monitor, Native.MDT_EFFECTIVE_DPI, out uint dpi, out _) == 0 && dpi > 0
+            ? dpi / 96.0
+            : 1.0;
+    }
+
     /// <summary>Alt+Tab に出るのと同等のトップレベルウィンドウ。自プロセスのウィンドウは除く。</summary>
     public static IReadOnlyList<CaptureTarget.Window> Windows()
     {

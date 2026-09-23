@@ -1,7 +1,7 @@
 <Window x:Class="Tottepeta.App.Views.RecordingOverlayWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:local="clr-namespace:Tottepeta.App.Views"
+        xmlns:c="clr-namespace:Tottepeta.App.Controls"
         Title="Tottepeta - 録画中" FontFamily="{StaticResource UiFont}"
         WindowStyle="None" AllowsTransparency="True" Background="Transparent" Topmost="True"
         ResizeMode="NoResize" SizeToContent="WidthAndHeight" ShowInTaskbar="True" ShowActivated="False"
@@ -23,17 +23,11 @@
             <StackPanel x:Name="Meters" VerticalAlignment="Center" Margin="8,0,12,0" Visibility="Collapsed">
                 <StackPanel x:Name="MicRow" Orientation="Horizontal" Margin="0,1" Visibility="Collapsed" ToolTip="マイクの音量">
                     <TextBlock Text="&#xE720;" FontFamily="{StaticResource IconFont}" FontSize="10" Foreground="#CCFFFFFF" Width="15" VerticalAlignment="Center" />
-                    <Grid Width="{x:Static local:RecordingOverlayWindow.MeterWidth}" Height="5" VerticalAlignment="Center">
-                        <Border Background="#40FFFFFF" CornerRadius="2.5" />
-                        <Border x:Name="MicLevel" Background="#FF3FCF6E" CornerRadius="2.5" HorizontalAlignment="Left" Width="0" />
-                    </Grid>
+                    <c:AudioLevelBar x:Name="MicLevel" Width="56" TrackBrush="#40FFFFFF" VerticalAlignment="Center" />
                 </StackPanel>
                 <StackPanel x:Name="SystemRow" Orientation="Horizontal" Margin="0,1" Visibility="Collapsed" ToolTip="PCの音の音量">
                     <TextBlock Text="&#xE767;" FontFamily="{StaticResource IconFont}" FontSize="10" Foreground="#CCFFFFFF" Width="15" VerticalAlignment="Center" />
-                    <Grid Width="{x:Static local:RecordingOverlayWindow.MeterWidth}" Height="5" VerticalAlignment="Center">
-                        <Border Background="#40FFFFFF" CornerRadius="2.5" />
-                        <Border x:Name="SystemLevel" Background="#FF3FCF6E" CornerRadius="2.5" HorizontalAlignment="Left" Width="0" />
-                    </Grid>
+                    <c:AudioLevelBar x:Name="SystemLevel" Width="56" TrackBrush="#40FFFFFF" VerticalAlignment="Center" />
                 </StackPanel>
             </StackPanel>
         </StackPanel>

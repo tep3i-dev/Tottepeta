@@ -26,6 +26,8 @@
                     <Canvas x:Name="CursorCanvas" IsHitTestVisible="False" ClipToBounds="True">
                         <Image x:Name="CursorImage" Stretch="Fill" RenderOptions.BitmapScalingMode="HighQuality" />
                     </Canvas>
+                    <!-- 切り抜き枠。切り抜きをオンにしたときだけ出す -->
+                    <c:CropOverlay x:Name="CropFrame" Visibility="Collapsed" />
                     <Border x:Name="PlayBadge" Width="64" Height="64" CornerRadius="32" Background="#99000000" IsHitTestVisible="False">
                         <TextBlock Text="&#xE768;" FontFamily="{StaticResource IconFont}" FontSize="26" Foreground="White"
                                    HorizontalAlignment="Center" VerticalAlignment="Center" Margin="4,0,0,0" />
@@ -37,8 +39,18 @@
             <StackPanel Grid.Row="1" Margin="0,16,0,0">
                 <c:TrimTimeline x:Name="Timeline" />
                 <DockPanel Margin="2,8,2,0">
-                    <TextBlock Text="左右のハンドルで前後を切り取れます" Foreground="{StaticResource InkMuted}" FontSize="12" />
-                    <TextBlock Text="{Binding TrimText}" HorizontalAlignment="Right" FontSize="13" FontFamily="Consolas, Yu Gothic UI" />
+                    <TextBlock Text="{Binding TrimText}" DockPanel.Dock="Right" VerticalAlignment="Center" FontSize="13" FontFamily="Consolas, Yu Gothic UI" />
+                    <TextBlock Text="{Binding SizeText}" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="0,0,16,0"
+                               FontSize="13" FontFamily="Consolas, Yu Gothic UI" Foreground="{StaticResource InkMuted}" ToolTip="書き出す映像の大きさ" />
+                    <CheckBox DockPanel.Dock="Right" Margin="0,0,16,0" FontSize="13" VerticalAlignment="Center" VerticalContentAlignment="Center"
+                              Cursor="Hand" AutomationProperties.Name="映像を切り抜く" IsChecked="{Binding CropEnabled, Mode=TwoWay}"
+                              ToolTip="映像の上の枠をドラッグして、書き出す範囲を選びます">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE7A8;" FontFamily="{StaticResource IconFont}" FontSize="13" VerticalAlignment="Center" Margin="2,0,5,0" />
+                            <TextBlock Text="映像を切り抜く" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </CheckBox>
+                    <TextBlock Text="左右のハンドルで前後を切り取れます" Foreground="{StaticResource InkMuted}" FontSize="12" VerticalAlignment="Center" />
                 </DockPanel>
             </StackPanel>
 
@@ -69,12 +81,21 @@
             </ItemsControl>
 
             <DockPanel Grid.Row="3" Margin="4,16,4,0" LastChildFill="False">
-                <CheckBox x:Name="MicToggle" Content="マイクの音声" FontSize="14" VerticalAlignment="Center" VerticalContentAlignment="Center"
-                          Margin="0,0,20,0" Cursor="Hand" AutomationProperties.Name="マイクの音声を含める"
-                          ToolTip="録音したマイクの音声を動画に入れます" IsChecked="{Binding IncludeMicrophone, Mode=TwoWay}" />
-                <CheckBox x:Name="SystemAudioToggle" Content="PCの音" FontSize="14" VerticalAlignment="Center" VerticalContentAlignment="Center"
-                          Margin="0,0,20,0" Cursor="Hand" AutomationProperties.Name="PCの音を含める"
-                          ToolTip="録音したPCの音を動画に入れます" IsChecked="{Binding IncludeSystemAudio, Mode=TwoWay}" />
+                <!-- 録音した入力ごとの「含める」と、再生位置の音量（音が入っているかの確認用） -->
+                <StackPanel x:Name="MicGroup" Orientation="Horizontal" Margin="0,0,20,0" VerticalAlignment="Center">
+                    <CheckBox Content="マイクの音声" FontSize="14" VerticalAlignment="Center" VerticalContentAlignment="Center"
+                              Cursor="Hand" AutomationProperties.Name="マイクの音声を含める"
+                              ToolTip="録音したマイクの音声を動画に入れます" IsChecked="{Binding IncludeMicrophone, Mode=TwoWay}" />
+                    <c:AudioLevelBar x:Name="MicLevel" Width="48" Margin="8,0,0,0" VerticalAlignment="Center"
+                                     TrackBrush="{StaticResource Stroke}" ToolTip="再生位置のマイクの音量" />
+                </StackPanel>
+                <StackPanel x:Name="SystemAudioGroup" Orientation="Horizontal" Margin="0,0,20,0" VerticalAlignment="Center">
+                    <CheckBox Content="PCの音" FontSize="14" VerticalAlignment="Center" VerticalContentAlignment="Center"
+                              Cursor="Hand" AutomationProperties.Name="PCの音を含める"
+                              ToolTip="録音したPCの音を動画に入れます" IsChecked="{Binding IncludeSystemAudio, Mode=TwoWay}" />
+                    <c:AudioLevelBar x:Name="SystemLevel" Width="48" Margin="8,0,0,0" VerticalAlignment="Center"
+                                     TrackBrush="{StaticResource Stroke}" ToolTip="再生位置のPCの音の音量" />
+                </StackPanel>
                 <CheckBox Content="マウスカーソルを含める" FontSize="14" VerticalAlignment="Center" VerticalContentAlignment="Center"
                           Margin="0,0,20,0" Cursor="Hand" AutomationProperties.Name="マウスカーソルを含める"
                           ToolTip="マウスカーソルとクリックの強調表示を動画に入れます"

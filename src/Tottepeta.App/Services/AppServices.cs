@@ -29,7 +29,7 @@ public sealed class AppServices
 
     public TempRecordingStore TempStore { get; }
     public UserSettings Settings { get; }
-    public IBitrateCalculator BitrateCalculator { get; } = new BitrateCalculator();
+    public IExportPlanner ExportPlanner { get; } = new ExportPlanner();
     public IClipboardFileWriter Clipboard { get; } = new ClipboardFileWriter();
 
     public RecordingSession CreateRecordingSession(CaptureTarget target)
@@ -52,8 +52,8 @@ public sealed class AppServices
         return new RecordingSession(pipeline, micMeter, systemMeter);
     }
 
-    /// <summary>ffmpeg が見つからなければ null。</summary>
-    public IExportTranscoder? CreateTranscoder()
+    /// <summary>書き出しと予想サイズ用の解析の両方を行う。ffmpeg が見つからなければ null。</summary>
+    public FfmpegExportTranscoder? CreateTranscoder()
     {
         var ffmpeg = FfmpegLocator.Find();
         return ffmpeg is null ? null : new FfmpegExportTranscoder(ffmpeg, Path.Combine(TempStore.RootDirectory, "work"));

@@ -11,6 +11,18 @@ internal static class MfGuids
     public static readonly Guid MF_MT_FRAME_RATE = new("c459a2e8-3d2c-4e44-b132-fee5156c7bb0");
     public static readonly Guid MF_MT_PIXEL_ASPECT_RATIO = new("c6376a1e-8d0a-4027-be45-6d9a0ad39bb6");
     public static readonly Guid MF_MT_DEFAULT_STRIDE = new("644b4e48-1e02-4516-b0eb-c01ca9d49ac6");
+
+    // 色空間。MF は RGB → YUV を解像度で BT.601 / BT.709 に切り替え（高さ 576 以下で BT.601。実測）、指定しないとファイルに書かない。
+    public static readonly Guid MF_MT_YUV_MATRIX = new("3e23d450-2c75-4d25-a00e-b91670d12327");
+    public static readonly Guid MF_MT_VIDEO_PRIMARIES = new("dbfbe4d7-0740-4ee0-8192-850ab0e21935");
+    public static readonly Guid MF_MT_TRANSFER_FUNCTION = new("5fb0fce9-be5c-4935-a811-ec838f8eed93");
+    public static readonly Guid MF_MT_VIDEO_NOMINAL_RANGE = new("c21b8ee5-b956-4071-8daf-325edf5cab11");
+    public const uint MFVideoTransferMatrix_BT709 = 1;
+    public const uint MFVideoTransferMatrix_BT601 = 2;
+    public const uint MFVideoPrimaries_BT709 = 2;
+    public const uint MFVideoTransFunc_709 = 5;
+    public const uint MFNominalRange_0_255 = 1;
+    public const uint MFNominalRange_16_235 = 2;
     public static readonly Guid MF_MT_MPEG2_PROFILE = new("ad76a80b-2d5c-4e0b-b375-64e520137036");
     public static readonly Guid MF_MT_ALL_SAMPLES_INDEPENDENT = new("c9173739-5e56-461c-b713-46fb995cb95f");
 
