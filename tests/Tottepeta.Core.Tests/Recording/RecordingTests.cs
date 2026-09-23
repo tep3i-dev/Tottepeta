@@ -1,0 +1,151 @@
+using Tottepeta.Core.Capture;
+using Tottepeta.Core.Recording;
+
+namespace Tottepeta.Core.Tests.Recording;
+
+public class RecordingClockTests
+{
+    private TimeSpan _now;
+
+    [Fact]
+    public void Elapsed_ExcludesPausedTime()
+    {
+        var clock = new RecordingClock(() => _now);
+
+        clock.Start();
+        _now = TimeSpan.FromSeconds(3);
+        clock.Pause();
+        _now = TimeSpan.FromSeconds(10);
+        Assert.Equal(TimeSpan.FromSeconds(3), clock.Elapsed);
+
+        clock.Start();
+        _now = TimeSpan.FromSeconds(12);
+        Assert.Equal(TimeSpan.FromSeconds(5), clock.Elapsed);
+    }
+
+    [Fact]
+    public void StartTwice_DoesNotResetOrigin()
+    {
+        var clock = new RecordingClock(() => _now);
+        clock.Start();
+        _now = TimeSpan.FromSeconds(2);
+        clock.Start();
+        _now = TimeSpan.FromSeconds(4);
+        Assert.Equal(TimeSpan.FromSeconds(4), clock.Elapsed);
+    }
+}
+
+public class TempRecordingStoreTests : IDisposable
+{
+    private readonly string _dir = Path.Combine(Path.GetTempPath(), "Tottepeta.Tests." + Guid.NewGuid().ToString("N"));
+
+    [Fact]
+    public void CleanupExpired_DeletesOnlyFilesOlderThan24Hours()
+    {
+        var store = new TempRecordingStore(_dir);
+        var oldFile = store.CreateSessionPath();
+        var newFile = Path.Combine(_dir, "new.mp4");
+        File.WriteAllText(oldFile, "x");
+        File.WriteAllText(newFile, "x");
+        var now = DateTime.UtcNow;
+        File.SetLastWriteTimeUtc(oldFile, now - TimeSpan.FromHours(25));
+        File.SetLastWriteTimeUtc(newFile, now - TimeSpan.FromHours(23));
+
+        Assert.Equal(1, store.CleanupExpired(now));
+        Assert.False(File.Exists(oldFile));
+        Assert.True(File.Exists(newFile));
+    }
+
+    [Fact]
+    public void CleanupExpired_MissingDirectory_IsNoop()
+    {
+        Assert.Equal(0, new TempRecordingStore(_dir).CleanupExpired(DateTime.UtcNow));
+    }
+
+    public void Dispose()
+    {
+        if (Directory.Exists(_dir)) Directory.Delete(_dir, recursive: true);
+    }
+}
+
+public class RecordingPipelineTests
+{
+    private sealed class FakeCapturer : IScreenCapturer
+    {
+        public CapturedFrameHandler? Handler;
+        public PixelSize Size = new(33, 21); // 奇数サイズ → 偶数に切り下げられること
+        public event EventHandler? TargetLost { add { } remove { } }
+        public PixelSize Start(CaptureTarget target, CapturedFrameHandler onFrame) { Handler = onFrame; return Size; }
+        public void Stop() { }
+        public void Dispose() { }
+
+        public void Emit(byte value)
+        {
+            var px = new byte[Size.Width * 4 * Size.Height];
+            Array.Fill(px, value);
+            Handler!(new CapturedFrame(px, Size.Width, Size.Height, Size.Width * 4, default));
+        }
+    }
+
+    private sealed class FakeEncoder : IRecordingEncoder
+    {
+        public RecordingFormat? Format;
+        public readonly List<(TimeSpan Ts, TimeSpan Dur, byte First)> Frames = [];
+        public bool Closed;
+        public void Open(string outputPath, RecordingFormat format) => Format = format;
+        public void WriteVideoFrame(ReadOnlySpan<byte> bgra, int stride, TimeSpan ts, TimeSpan dur) { lock (Frames) Frames.Add((ts, dur, bgra[0])); }
+        public void WriteAudio(ReadOnlySpan<byte> pcm, TimeSpan timestamp) { }
+        public void Close() => Closed = true;
+        public void Dispose() { }
+    }
+
+    [Fact]
+    public void WritesContiguousFramesAt24Fps_AndExcludesPause()
+    {
+        var now = TimeSpan.Zero;
+        var clock = new RecordingClock(() => now);
+        var capturer = new FakeCapturer();
+        var encoder = new FakeEncoder();
+        using var pipeline = new RecordingPipeline(capturer, encoder, clock: clock);
+
+        pipeline.Start(new CaptureTarget.Monitor(1, new PixelRect(0, 0, 33, 21), "m"), "out.mp4");
+        Assert.Equal(32, encoder.Format!.Width);
+        Assert.Equal(20, encoder.Format.Height);
+        Assert.Equal(24, encoder.Format.Fps);
+
+        // 処理が追いつかない間の飛んだフレームは直前フレームの表示時間延長にまとめられるため、枚数ではなく終端時刻で見る。
+        TimeSpan End() { lock (encoder.Frames) return encoder.Frames.Count == 0 ? TimeSpan.Zero : encoder.Frames[^1].Ts + encoder.Frames[^1].Dur; }
+        static TimeSpan FrameEnd(long frames) => TimeSpan.FromTicks(frames * TimeSpan.TicksPerSecond / 24);
+
+        capturer.Emit(7);                      // 最初のフレームで t=0
+        now = TimeSpan.FromSeconds(1);
+        SpinUntil(() => End() >= FrameEnd(25));
+
+        pipeline.Pause();
+        now = TimeSpan.FromSeconds(30);        // 一時停止中の29秒は録画に含めない
+        Thread.Sleep(50);
+        var endAtPause = End();
+        pipeline.Resume();
+        now = TimeSpan.FromSeconds(31);
+        SpinUntil(() => End() >= FrameEnd(49));
+
+        var result = pipeline.Stop();
+        Assert.True(encoder.Closed);
+        Assert.Equal(FrameEnd(25), endAtPause);
+
+        // タイムスタンプ＋表示時間が隙間なく連続し、一時停止分が含まれない。
+        var expected = TimeSpan.Zero;
+        foreach (var f in encoder.Frames)
+        {
+            Assert.Equal(expected, f.Ts);
+            expected = f.Ts + f.Dur;
+            Assert.Equal(7, f.First);
+        }
+        Assert.InRange(result.Duration.TotalSeconds, 2.0, 2.1);
+    }
+
+    private static void SpinUntil(Func<bool> condition)
+    {
+        Assert.True(SpinWait.SpinUntil(condition, TimeSpan.FromSeconds(5)), "timed out");
+    }
+}
