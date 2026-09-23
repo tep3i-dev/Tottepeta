@@ -8,10 +8,7 @@
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
-        <DockPanel Margin="4,0,4,14">
-            <ContentControl x:Name="CursorToggleHost" DockPanel.Dock="Right" VerticalAlignment="Center" Focusable="False" />
-            <TextBlock Text="録画するウィンドウをクリックしてください" FontSize="16" Foreground="{StaticResource InkMuted}" VerticalAlignment="Center" />
-        </DockPanel>
+        <TextBlock Margin="4,0,4,14" Text="録画するウィンドウをクリックしてください" FontSize="16" Foreground="{StaticResource InkMuted}" VerticalAlignment="Center" />
         <TextBlock x:Name="EmptyText" Grid.Row="1" Text="録画できるウィンドウがありません" FontSize="16"
                    Foreground="{StaticResource InkMuted}" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed" />
         <UniformGrid x:Name="Tiles" Grid.Row="1" />

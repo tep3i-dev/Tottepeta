@@ -1,4 +1,6 @@
 using System.Windows;
+using System.Windows.Controls.Primitives;
+using System.Windows.Data;
 using Tottepeta.App.Services;
 
 namespace Tottepeta.App.Views;
@@ -12,6 +14,9 @@ public partial class LauncherWindow : Window
         _settings = settings;
         InitializeComponent();
         MicToggle.IsChecked = settings.MicrophoneEnabled;
+        // 設定値に双方向で結ぶので、トリム画面で切り替えた結果もここに反映される（保存は AppServices が行う）。
+        CursorToggle.SetBinding(ToggleButton.IsCheckedProperty,
+            new Binding(nameof(UserSettings.IncludeCursor)) { Source = settings, Mode = BindingMode.TwoWay });
     }
 
     public event EventHandler? WindowRequested;

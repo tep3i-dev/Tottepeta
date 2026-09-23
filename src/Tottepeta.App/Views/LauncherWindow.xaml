@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Tottepeta" Style="{StaticResource AppWindow}"
         Width="600" Height="330" ResizeMode="CanMinimize" WindowStartupLocation="CenterScreen">
-    <!-- 仕様§5.1：大きなボタン3つとマイクのトグル1つ。それ以外の UI 要素を置かない。 -->
+    <!-- 仕様§5.1：大きなボタン3つと、マイク・マウスカーソルのトグル。それ以外の UI 要素を置かない。 -->
     <Grid Margin="24,24,24,18">
         <Grid.RowDefinitions>
             <RowDefinition Height="*" />
@@ -31,12 +31,22 @@
             </Button>
         </UniformGrid>
 
-        <CheckBox x:Name="MicToggle" Grid.Row="1" Margin="2,18,0,0" HorizontalAlignment="Left" VerticalContentAlignment="Center"
-                  FontSize="14" Cursor="Hand" AutomationProperties.Name="マイクの音声も録音する" Checked="OnMicChanged" Unchecked="OnMicChanged">
-            <StackPanel Orientation="Horizontal">
-                <TextBlock Text="&#xE720;" FontFamily="{StaticResource IconFont}" FontSize="15" VerticalAlignment="Center" Margin="4,0,6,0" />
-                <TextBlock Text="マイクの音声も録音する" VerticalAlignment="Center" />
-            </StackPanel>
-        </CheckBox>
+        <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="2,18,0,0" HorizontalAlignment="Left">
+            <CheckBox x:Name="MicToggle" VerticalContentAlignment="Center"
+                      FontSize="14" Cursor="Hand" AutomationProperties.Name="マイクの音声も録音する" Checked="OnMicChanged" Unchecked="OnMicChanged">
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock Text="&#xE720;" FontFamily="{StaticResource IconFont}" FontSize="15" VerticalAlignment="Center" Margin="4,0,6,0" />
+                    <TextBlock Text="マイクの音声も録音する" VerticalAlignment="Center" />
+                </StackPanel>
+            </CheckBox>
+            <CheckBox x:Name="CursorToggle" Margin="28,0,0,0" VerticalContentAlignment="Center"
+                      FontSize="14" Cursor="Hand" AutomationProperties.Name="マウスカーソルを含める"
+                      ToolTip="マウスカーソルとクリックの強調表示を動画に入れます。保存前にも変更できます">
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock Text="&#xE962;" FontFamily="{StaticResource IconFont}" FontSize="15" VerticalAlignment="Center" Margin="4,0,6,0" />
+                    <TextBlock Text="マウスカーソルを含める" VerticalAlignment="Center" />
+                </StackPanel>
+            </CheckBox>
+        </StackPanel>
     </Grid>
 </Window>
