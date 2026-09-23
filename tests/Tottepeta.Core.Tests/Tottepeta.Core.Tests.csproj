@@ -18,6 +18,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- 実際の ffmpeg（gyan.dev 7.x full build）の出力。機能の判定のテストに使う。 -->
+    <None Include="Export\Samples\*.txt" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\..\src\Tottepeta.Core\Tottepeta.Core.csproj" />
   </ItemGroup>
 

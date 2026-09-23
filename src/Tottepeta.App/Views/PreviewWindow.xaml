@@ -55,7 +55,17 @@
             </StackPanel>
 
             <!-- 下部：プリセット3つ。各ボタンに予想ファイルサイズ -->
-            <ItemsControl Grid.Row="2" Margin="0,18,0,0" ItemsSource="{Binding Presets}">
+            <StackPanel Grid.Row="2" Margin="0,18,0,0">
+            <!-- ffmpeg が足りないときだけ出す知らせ（書き出せない / 画質が下がる / 予想サイズが出ない） -->
+            <Border x:Name="FfmpegNoticeBar" Background="#FFFFF4E5" BorderBrush="#FFF5C98B" BorderThickness="1" CornerRadius="8"
+                    Padding="12,8" Margin="4,0,4,12" Visibility="Collapsed">
+                <DockPanel>
+                    <TextBlock Text="&#xE7BA;" FontFamily="{StaticResource IconFont}" FontSize="15" Foreground="{StaticResource Warning}"
+                               VerticalAlignment="Top" Margin="0,2,10,0" />
+                    <TextBlock x:Name="FfmpegNoticeText" TextWrapping="Wrap" FontSize="13" Foreground="{StaticResource Ink}" />
+                </DockPanel>
+            </Border>
+            <ItemsControl ItemsSource="{Binding Presets}">
                 <ItemsControl.ItemsPanel>
                     <ItemsPanelTemplate>
                         <UniformGrid Columns="3" />
@@ -79,6 +89,7 @@
                     </DataTemplate>
                 </ItemsControl.ItemTemplate>
             </ItemsControl>
+            </StackPanel>
 
             <DockPanel Grid.Row="3" Margin="4,16,4,0" LastChildFill="False">
                 <!-- 録音した入力ごとの「含める」と、再生位置の音量（音が入っているかの確認用） -->

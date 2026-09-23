@@ -105,7 +105,7 @@ public partial class PreviewWindow : Window
                 player.Pause();
             }
             _ = LoadEnvelopesAsync();
-            _ = AnalyzeAsync();
+            _ = InitializeFfmpegAsync();
             _tick.Start();
         };
         KeyDown += (_, e) => { if (e.Key == Key.Space) { TogglePlay(); e.Handled = true; } };
@@ -155,6 +155,21 @@ public partial class PreviewWindow : Window
         SystemLevel.Opacity = _vm.IncludeSystemAudio ? 1 : 0.4;
     }
 
+    /// <summary>見つかった ffmpeg に合わせて書き出し方を決め、足りないときだけ知らせる。</summary>
+    private async Task InitializeFfmpegAsync()
+    {
+        var ffmpeg = await _services.Ffmpeg;
+        if (ffmpeg is { CanExport: true, Encoder: { } encoder }) _vm.SetFfmpeg(encoder, ffmpeg.CanEstimate);
+        else _vm.SetFfmpeg(VideoEncoder.X264, canEstimate: false);
+
+        if (FfmpegNotice.For(ffmpeg) is { } notice)
+        {
+            FfmpegNoticeText.Text = notice;
+            FfmpegNoticeBar.Visibility = Visibility.Visible;
+        }
+        if (ffmpeg?.CanEstimate == true) await AnalyzeAsync();
+    }
+
     private void ScheduleAnalysis()
     {
         _analysisDelay.Stop();
@@ -168,7 +183,8 @@ public partial class PreviewWindow : Window
     private async Task AnalyzeAsync()
     {
         _analysisCts?.Cancel();
-        if (_exportCts is not null || _services.CreateTranscoder() is not { } analyzer) return;
+        if (_exportCts is not null || (await _services.Ffmpeg)?.CanEstimate != true) return;
+        if (await _services.CreateTranscoderAsync() is not { } analyzer) return;
         var cts = CancellationTokenSource.CreateLinkedTokenSource(_closing.Token);
         _analysisCts = cts;
         var crop = _vm.Crop;
@@ -305,10 +321,10 @@ public partial class PreviewWindow : Window
         _services.Settings.LastSaveFolder = Path.GetDirectoryName(output);
         _services.Settings.Save();
 
-        var transcoder = _services.CreateTranscoder();
+        var transcoder = await _services.CreateTranscoderAsync();
         if (transcoder is null)
         {
-            AppController.ShowError("書き出しに必要な ffmpeg が見つかりません。Tottepeta.exe と同じフォルダの ffmpeg フォルダを確認してください。");
+            AppController.ShowError(FfmpegNotice.For(await _services.Ffmpeg) ?? "書き出しに必要な ffmpeg が見つかりません。");
             return;
         }
 

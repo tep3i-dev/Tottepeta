@@ -13,11 +13,6 @@ public sealed class ComplexityProfile
     public const int ReferenceCrf = 23;
 
     /// <summary>
-    /// CRF が1下がるごとの符号量の増え方。画面素材で CRF 18〜30 を実測すると約 6.3% / 段（一般の映像でいう「6 で半分」とほぼ同じ）。
-    /// </summary>
-    private const double CrfStepFactor = 1.063;
-
-    /// <summary>
     /// 画素数と符号量の関係（符号量 ∝ 画素数^この値）。4K・200% の画面と、それを 1080p に縮めたもので実測すると
     /// 画素数 4 倍で符号量 2.2 倍（≒ 0.57 乗）。文字の輪郭の量は画素数ほどには増えないため。
     /// </summary>
@@ -63,11 +58,12 @@ public sealed class ComplexityProfile
     /// 範囲の映像を、指定の画質・大きさで書き出したときの映像部分のバイト数の見積もり。
     /// 解析は録画の先頭からのため、<paramref name="trim"/> は録画の時刻で指定する。
     /// </summary>
-    public long EstimateVideoBytes(TrimRange trim, int crf, PixelSize outputSize)
+    /// <param name="encoder">解析と書き出しに使うエンコーダ（画質の段階ごとの符号量の変わり方が違う）。</param>
+    public long EstimateVideoBytes(TrimRange trim, int crf, PixelSize outputSize, VideoEncoder encoder = VideoEncoder.X264)
     {
         int from = LowerBound(trim.Start.TotalSeconds), to = LowerBound(trim.End.TotalSeconds);
         double bytes = _prefixBytes[to] - _prefixBytes[from];
-        bytes *= Math.Pow(CrfStepFactor, ReferenceCrf - crf);
+        bytes *= Math.Pow(EncoderSettings.LevelStepFactor(encoder), ReferenceCrf - crf);
         double pixelRatio = outputSize.Width * (double)outputSize.Height / (AnalyzedSize.Width * (double)AnalyzedSize.Height);
         bytes *= Math.Pow(pixelRatio, PixelExponent);
         return (long)(bytes * PresetFactor);
