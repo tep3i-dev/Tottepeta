@@ -2,8 +2,11 @@ using Tottepeta.Core.Cursor;
 
 namespace Tottepeta.Core.Export;
 
+/// <param name="SourcePath">映像のみの録画ファイル。</param>
+/// <param name="AudioPaths">含める音声（入力ごとの WAV）。空なら音声なし。</param>
 /// <param name="Cursor">カーソルを合成する場合の軌跡。null なら合成しない。</param>
-public sealed record ExportRequest(string SourcePath, string OutputPath, TrimRange Trim, ExportPlan Plan, CursorTrack? Cursor = null);
+public sealed record ExportRequest(
+    string SourcePath, IReadOnlyList<string> AudioPaths, string OutputPath, TrimRange Trim, ExportPlan Plan, CursorTrack? Cursor = null);
 
 /// <summary>Stage2：トリム確定後の本エンコード。</summary>
 public interface IExportTranscoder

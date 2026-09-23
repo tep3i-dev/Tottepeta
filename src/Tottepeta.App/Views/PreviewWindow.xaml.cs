@@ -24,6 +24,10 @@ public partial class PreviewWindow : Window
     private readonly CursorOverlayRenderer _cursorRenderer = new();
     private readonly byte[] _sprite = new byte[CursorLayer.SpriteSize * CursorLayer.SpriteSize * 4];
     private readonly WriteableBitmap _spriteBitmap = new(CursorLayer.SpriteSize, CursorLayer.SpriteSize, 96, 96, PixelFormats.Bgra32, null);
+    private readonly List<(MediaElement Player, RecordedAudioTrack Track)> _audioPlayers = [];
+
+    /// <summary>音声プレーヤーが映像からこれ以上ずれたら位置を合わせ直す。</summary>
+    private static readonly TimeSpan AudioResyncThreshold = TimeSpan.FromMilliseconds(120);
     private CancellationTokenSource? _exportCts;
     private bool _playing;
     private bool _exported;
@@ -36,8 +40,19 @@ public partial class PreviewWindow : Window
         InitializeComponent();
         DataContext = _vm;
         CursorImage.Source = _spriteBitmap;
-        _vm.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(PreviewViewModel.IncludeCursor)) UpdateCursorOverlay(); };
+        _vm.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(PreviewViewModel.IncludeCursor)) UpdateCursorOverlay();
+            if (e.PropertyName is nameof(PreviewViewModel.IncludeMicrophone) or nameof(PreviewViewModel.IncludeSystemAudio)) UpdateMute();
+        };
         CursorCanvas.SizeChanged += (_, _) => UpdateCursorOverlay();
+
+        // 録っていない入力はスイッチを出さない。
+        MicToggle.Visibility = _vm.HasMicrophone ? Visibility.Visible : Visibility.Collapsed;
+        SystemAudioToggle.Visibility = _vm.HasSystemAudio ? Visibility.Visible : Visibility.Collapsed;
+        if (recording.Track(AudioSource.Microphone) is { } mic) _audioPlayers.Add((MicPlayer, mic));
+        if (recording.Track(AudioSource.SystemAudio) is { } system) _audioPlayers.Add((SystemPlayer, system));
+        UpdateMute();
 
         Timeline.Duration = recording.Duration;
         Timeline.RangeChanged += (_, isStart) =>
@@ -55,6 +70,12 @@ public partial class PreviewWindow : Window
             // Manual モードでは Play → Pause で最初のフレームを表示させる。
             Player.Play();
             Player.Pause();
+            foreach (var (player, track) in _audioPlayers)
+            {
+                player.Source = new Uri(track.Path);
+                player.Play();
+                player.Pause();
+            }
             _tick.Start();
         };
         KeyDown += (_, e) => { if (e.Key == Key.Space) { TogglePlay(); e.Handled = true; } };
@@ -86,6 +107,18 @@ public partial class PreviewWindow : Window
             return;
         }
         Timeline.Position = pos;
+
+        // 別々のプレーヤーは少しずつずれるので、映像を基準に合わせる。
+        foreach (var (player, _) in _audioPlayers)
+        {
+            if ((player.Position - pos).Duration() > AudioResyncThreshold) player.Position = pos;
+        }
+    }
+
+    private void UpdateMute()
+    {
+        MicPlayer.IsMuted = !_vm.IncludeMicrophone;
+        SystemPlayer.IsMuted = !_vm.IncludeSystemAudio;
     }
 
     private void OnTogglePlay(object sender, MouseButtonEventArgs e) => TogglePlay();
@@ -99,7 +132,9 @@ public partial class PreviewWindow : Window
         }
         var pos = Player.Position;
         if (pos < _vm.Trim.Start || pos >= _vm.Trim.End - TimeSpan.FromMilliseconds(50)) Seek(_vm.Trim.Start);
+        foreach (var (player, _) in _audioPlayers) player.Position = Player.Position;
         Player.Play();
+        foreach (var (player, _) in _audioPlayers) player.Play();
         _playing = true;
         PlayBadge.Visibility = Visibility.Collapsed;
     }
@@ -107,6 +142,7 @@ public partial class PreviewWindow : Window
     private void Pause()
     {
         Player.Pause();
+        foreach (var (player, _) in _audioPlayers) player.Pause();
         _playing = false;
         PlayBadge.Visibility = Visibility.Visible;
     }
@@ -114,6 +150,7 @@ public partial class PreviewWindow : Window
     private void Seek(TimeSpan t)
     {
         Player.Position = t;
+        foreach (var (player, _) in _audioPlayers) player.Position = t;
         Timeline.Position = t;
         UpdateCursorOverlay();
     }
@@ -188,8 +225,12 @@ public partial class PreviewWindow : Window
         try
         {
             var cursor = _vm.IncludeCursor ? _recording.Cursor : null;
-            await transcoder.ExportAsync(new ExportRequest(_recording.TempFilePath, output, _vm.Trim, plan, cursor), progress, _exportCts.Token);
+            var request = new ExportRequest(_recording.TempFilePath, _vm.SelectedAudioPaths, output, _vm.Trim, plan, cursor);
+            await transcoder.ExportAsync(request, progress, _exportCts.Token);
             _exported = true;
+            // 書き出し中の印を外してから閉じる（残っていると OnClosing が「書き出し中に閉じた」とみなして閉じるのを止める）。
+            _exportCts.Dispose();
+            _exportCts = null;
             Close();
             Exported?.Invoke(this, output);
         }
@@ -234,6 +275,7 @@ public partial class PreviewWindow : Window
         _tick.Stop();
         _vm.Dispose();
         Player.Close();
+        foreach (var (player, _) in _audioPlayers) player.Close();
         base.OnClosed(e);
         if (!_exported) Discarded?.Invoke(this, EventArgs.Empty);
     }

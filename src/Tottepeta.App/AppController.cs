@@ -77,24 +77,24 @@ public sealed class AppController
 
     private void StartRecording(CaptureTarget target)
     {
-        RecordingPipeline? pipeline = null;
+        RecordingSession? session = null;
         try
         {
-            pipeline = _services.CreateRecordingPipeline(_services.Settings.MicrophoneEnabled);
-            pipeline.Start(target, _services.TempStore.CreateSessionPath());
+            session = _services.CreateRecordingSession(target);
+            session.Pipeline.Start(target, _services.TempStore.CreateSessionPath());
         }
         catch (Exception ex)
         {
-            pipeline?.Dispose();
+            session?.Pipeline.Dispose();
             ShowError("録画を開始できませんでした。", ex);
             ShowLauncher();
             return;
         }
 
-        var overlay = new RecordingOverlayWindow(pipeline, target);
+        var overlay = new RecordingOverlayWindow(session, target);
         overlay.Finished += (_, result) =>
         {
-            pipeline.Dispose();
+            session.Pipeline.Dispose();
             if (result is null)
             {
                 ShowLauncher();

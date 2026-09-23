@@ -8,6 +8,7 @@ namespace Tottepeta.Core.Recording;
 /// キャプチャは画面変化時にしかフレームを出さないため、最新フレームを保持し 24fps の一定間隔でエンコーダへ書き込む。
 /// 一時停止中はフレームも音声も捨て、タイムスタンプは一時停止時間を含まない。
 /// カーソルは映像に焼き込まず、フレームごとの位置を <see cref="CursorTrack"/> に記録する（含めるかは書き出し時に選ぶ）。
+/// 音声も入力ごとに別の WAV に録り、書き出し時に含める入力を選ぶ。
 /// </summary>
 public sealed class RecordingPipeline : IDisposable
 {
@@ -16,7 +17,7 @@ public sealed class RecordingPipeline : IDisposable
     private readonly IScreenCapturer _capturer;
     private readonly IRecordingEncoder _encoder;
     private readonly ICursorStateSource? _cursor;
-    private readonly IAudioCapturer? _audio;
+    private readonly IReadOnlyList<AudioInput> _audioInputs;
     private readonly RecordingClock _clock;
     private readonly CursorTrack _cursorTrack = new();
 
@@ -25,8 +26,7 @@ public sealed class RecordingPipeline : IDisposable
     private PixelPoint _latestOrigin;
     private bool _hasFrame;
 
-    private readonly object _audioGate = new();
-    private long _audioBytes;
+    private readonly List<AudioTrackRecorder> _audioTracks = [];
 
     private PixelSize _size;
     private int _stride;
@@ -40,13 +40,13 @@ public sealed class RecordingPipeline : IDisposable
         IScreenCapturer capturer,
         IRecordingEncoder encoder,
         ICursorStateSource? cursor = null,
-        IAudioCapturer? audio = null,
+        IReadOnlyList<AudioInput>? audio = null,
         RecordingClock? clock = null)
     {
         _capturer = capturer;
         _encoder = encoder;
         _cursor = cursor;
-        _audio = audio;
+        _audioInputs = audio ?? [];
         _clock = clock ?? new RecordingClock();
         _capturer.TargetLost += (_, _) => TargetLost?.Invoke(this, EventArgs.Empty);
     }
@@ -74,7 +74,10 @@ public sealed class RecordingPipeline : IDisposable
         _stride = _size.Width * 4;
         lock (_frameGate) _latest = new byte[_stride * _size.Height];
 
-        _encoder.Open(outputPath, new RecordingFormat(_size.Width, _size.Height, Fps, _audio?.Format));
+        _encoder.Open(outputPath, new RecordingFormat(_size.Width, _size.Height, Fps));
+        if (_audioInputs.Count > 0) Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(outputPath))!);
+        foreach (var input in _audioInputs)
+            _audioTracks.Add(new AudioTrackRecorder(input, AudioTrackPath(outputPath, input.Source)));
         _cursor?.Start();
 
         _running = true;
@@ -82,8 +85,12 @@ public sealed class RecordingPipeline : IDisposable
         lock (_frameGate) if (_hasFrame) _clock.Start();
         _pacer = new Thread(PacerLoop) { IsBackground = true, Name = "Tottepeta.Pacer", Priority = ThreadPriority.AboveNormal };
         _pacer.Start();
-        _audio?.Start(OnAudio);
+        foreach (var track in _audioTracks) track.Input.Capturer.Start(pcm => OnAudio(track, pcm));
     }
+
+    /// <summary>映像ファイルの隣に置く、入力ごとの WAV の名前。</summary>
+    public static string AudioTrackPath(string videoPath, AudioSource source) =>
+        Path.ChangeExtension(videoPath, source == AudioSource.Microphone ? ".mic.wav" : ".system.wav");
 
     public void Pause()
     {
@@ -112,7 +119,7 @@ public sealed class RecordingPipeline : IDisposable
 
         _state = RecordingState.Stopped;
         _clock.Pause();
-        _audio?.Stop();
+        foreach (var track in _audioTracks) track.Input.Capturer.Stop();
         _capturer.Stop();
         _running = false;
         _pacer?.Join();
@@ -120,7 +127,18 @@ public sealed class RecordingPipeline : IDisposable
         _encoder.Close();
 
         var duration = FrameTime(_lastFrameIndex + 1);
-        return new RecordingResult(_outputPath, duration, _size, _audio is not null, _cursor is null ? null : _cursorTrack);
+        var recorded = new List<RecordedAudioTrack>();
+        foreach (var track in _audioTracks)
+        {
+            lock (track)
+            {
+                // 末尾で入力が途切れていた分（PC の音が鳴っていない等）も映像の長さまで無音で埋める。
+                WriteSilence(track, duration - BytesToTime(track.Writer.DataBytes, track.Format));
+                track.Writer.Dispose();
+            }
+            recorded.Add(new RecordedAudioTrack(track.Input.Source, track.Path));
+        }
+        return new RecordingResult(_outputPath, duration, _size, recorded, _cursor is null ? null : _cursorTrack);
     }
 
     private void OnFrame(in CapturedFrame frame)
@@ -149,31 +167,32 @@ public sealed class RecordingPipeline : IDisposable
         }
     }
 
-    private void OnAudio(ReadOnlySpan<byte> pcm)
+    private void OnAudio(AudioTrackRecorder track, ReadOnlySpan<byte> pcm)
     {
-        if (_state != RecordingState.Recording || !_clock.IsRunning || _audio is null) return;
-        var format = _audio.Format;
-        lock (_audioGate)
+        if (_state != RecordingState.Recording || !_clock.IsRunning) return;
+        lock (track)
         {
-            // マイクは起動に1秒前後かかることがあり、途中で取りこぼすこともある。
+            if (track.Closed) return;
+            // マイクは起動に1秒前後かかることがあり、PC の音は何も鳴っていない間データが来ない。
             // 音声トラックは常に t=0 から隙間なく並べ、映像クロックより遅れた分は無音で埋めて同期を保つ。
-            var chunk = BytesToTime(pcm.Length, format);
-            var gap = _clock.Elapsed - chunk - BytesToTime(_audioBytes, format);
-            if (gap > AudioGapTolerance)
-            {
-                long silence = (long)(gap.TotalSeconds * format.BytesPerSecond) / format.BlockAlign * format.BlockAlign;
-                var zeros = new byte[Math.Min(silence, format.BytesPerSecond)];
-                while (silence > 0)
-                {
-                    int n = (int)Math.Min(silence, zeros.Length);
-                    _encoder.WriteAudio(zeros.AsSpan(0, n), BytesToTime(_audioBytes, format));
-                    _audioBytes += n;
-                    silence -= n;
-                }
-            }
+            var chunk = BytesToTime(pcm.Length, track.Format);
+            var gap = _clock.Elapsed - chunk - BytesToTime(track.Writer.DataBytes, track.Format);
+            if (gap > AudioGapTolerance) WriteSilence(track, gap);
+            track.Writer.Write(pcm);
+        }
+    }
 
-            _encoder.WriteAudio(pcm, BytesToTime(_audioBytes, format));
-            _audioBytes += pcm.Length;
+    private static void WriteSilence(AudioTrackRecorder track, TimeSpan length)
+    {
+        var format = track.Format;
+        long silence = (long)(length.TotalSeconds * format.BytesPerSecond) / format.BlockAlign * format.BlockAlign;
+        if (silence <= 0) return;
+        var zeros = new byte[Math.Min(silence, format.BytesPerSecond)];
+        while (silence > 0)
+        {
+            int n = (int)Math.Min(silence, zeros.Length);
+            track.Writer.Write(zeros.AsSpan(0, n));
+            silence -= n;
         }
     }
 
@@ -229,6 +248,16 @@ public sealed class RecordingPipeline : IDisposable
         }
         _encoder.Dispose();
         _capturer.Dispose();
-        _audio?.Dispose();
+        foreach (var track in _audioTracks) lock (track) track.Writer.Dispose();
+        foreach (var input in _audioInputs) input.Capturer.Dispose();
+    }
+
+    private sealed class AudioTrackRecorder(AudioInput input, string path)
+    {
+        public AudioInput Input { get; } = input;
+        public string Path { get; } = path;
+        public AudioFormat Format => Input.Capturer.Format;
+        public WavFileWriter Writer { get; } = new(path, input.Capturer.Format);
+        public bool Closed => !Writer.IsOpen;
     }
 }

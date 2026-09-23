@@ -1,7 +1,10 @@
 using System.Windows;
 using System.Windows.Input;
+using System.Windows.Controls;
 using System.Windows.Interop;
+using System.Windows.Media;
 using System.Windows.Threading;
+using Tottepeta.App.Services;
 using Tottepeta.Core.Capture;
 using Tottepeta.Core.Recording;
 using Tottepeta.Windows.Shell;
@@ -13,19 +16,37 @@ public partial class RecordingOverlayWindow : Window
     private const int HotKeyStop = 1;
     private const int HotKeyPause = 2;
 
+    public const double MeterWidth = 56;
+
+    /// <summary>メーターが振り切れから0まで戻るのにかかる時間の目安。上がるときは即座に追従する。</summary>
+    private static readonly TimeSpan MeterFallTime = TimeSpan.FromMilliseconds(700);
+    private static readonly TimeSpan MeterInterval = TimeSpan.FromMilliseconds(33);
+
+    private static readonly Brush MeterNormal = Freeze(new SolidColorBrush(Color.FromRgb(0x3F, 0xCF, 0x6E)));
+    private static readonly Brush MeterHot = Freeze(new SolidColorBrush(Color.FromRgb(0xFF, 0xB0, 0x20)));
+
     private readonly RecordingPipeline _pipeline;
+    private readonly RecordingSession _session;
     private readonly CaptureTarget _target;
     private readonly DispatcherTimer _tick;
+    private readonly DispatcherTimer _meterTick;
+    private double _micShown, _systemShown;
     private RecordingFrameWindow? _frame;
     private bool _stopping;
 
-    public RecordingOverlayWindow(RecordingPipeline pipeline, CaptureTarget target)
+    public RecordingOverlayWindow(RecordingSession session, CaptureTarget target)
     {
-        _pipeline = pipeline;
+        _session = session;
+        _pipeline = session.Pipeline;
         _target = target;
         InitializeComponent();
 
+        MicRow.Visibility = session.Microphone is null ? Visibility.Collapsed : Visibility.Visible;
+        SystemRow.Visibility = session.SystemAudio is null ? Visibility.Collapsed : Visibility.Visible;
+        Meters.Visibility = session.Microphone is null && session.SystemAudio is null ? Visibility.Collapsed : Visibility.Visible;
+
         _tick = new DispatcherTimer(TimeSpan.FromMilliseconds(200), DispatcherPriority.Normal, (_, _) => Refresh(), Dispatcher);
+        _meterTick = new DispatcherTimer(MeterInterval, DispatcherPriority.Render, (_, _) => RefreshMeters(), Dispatcher);
         _pipeline.TargetLost += (_, _) => Dispatcher.BeginInvoke(Stop);
 
         SourceInitialized += OnSourceInitialized;
@@ -33,6 +54,7 @@ public partial class RecordingOverlayWindow : Window
         {
             PlaceBar();
             _tick.Start();
+            if (Meters.Visibility == Visibility.Visible) _meterTick.Start();
             if (target is not CaptureTarget.Monitor)
             {
                 _frame = new RecordingFrameWindow(FrameBounds);
@@ -42,6 +64,7 @@ public partial class RecordingOverlayWindow : Window
         Closed += (_, _) =>
         {
             _tick.Stop();
+            _meterTick.Stop();
             _frame?.Close();
         };
     }
@@ -104,6 +127,30 @@ public partial class RecordingOverlayWindow : Window
         Dot.Opacity = paused ? 0.35 : 1;
     }
 
+    /// <summary>一時停止中も入力の音量は見せる（再開前にマイクが生きているか確かめられるように）。</summary>
+    private void RefreshMeters()
+    {
+        if (_session.Microphone is { } mic) _micShown = UpdateMeter(MicLevel, mic, _micShown);
+        if (_session.SystemAudio is { } system) _systemShown = UpdateMeter(SystemLevel, system, _systemShown);
+    }
+
+    private static double UpdateMeter(Border bar, AudioLevelMeter meter, double shown)
+    {
+        double level = AudioLevelMeter.ToMeterScale(meter.TakePeak());
+        double fall = MeterInterval / MeterFallTime;
+        shown = Math.Max(level, shown - fall);
+        bar.Width = MeterWidth * shown;
+        // -3dB 付近まで来たら色を変えて、音割れしそうなことを知らせる。
+        bar.Background =shown >= 0.95 ? MeterHot : MeterNormal;
+        return shown;
+    }
+
+    private static Brush Freeze(Brush brush)
+    {
+        brush.Freeze();
+        return brush;
+    }
+
     private void OnDrag(object sender, MouseButtonEventArgs e)
     {
         if (e.ButtonState == MouseButtonState.Pressed) DragMove();
@@ -125,6 +172,7 @@ public partial class RecordingOverlayWindow : Window
         if (_stopping) return;
         _stopping = true;
         _tick.Stop();
+        _meterTick.Stop();
         ElapsedText.Text = "保存中…";
         PauseButton.IsEnabled = false;
 

@@ -4,7 +4,7 @@
 //   record-monitor <秒> [--mic] [--out f]   プライマリモニタを録画
 //   record-window <タイトル一部> <秒>        ウィンドウを録画
 //   record-region <x> <y> <w> <h> <秒>       範囲を録画
-//   export <入力> <mail|standard|hq> <出力> [--audio]   Stage2 書き出し
+//   export <入力> <mail|standard|hq> <出力> [--audio <wav>]   Stage2 書き出し
 //   cursor-test <出力フォルダ>               合成素材でカーソル合成を確認
 //   clipboard <ファイル>                     CF_HDROP でクリップボードへコピー
 //   ※ record-* に --export-cursor <出力> を付けると、録画直後にカーソル付きで書き出す
@@ -56,7 +56,7 @@ switch (args.FirstOrDefault())
         return Record(new CaptureTarget.Region(mon.Handle, mon.Bounds, rect.Intersect(mon.Bounds)), double.Parse(args[5]), args.Contains("--mic"));
 
     case "export":
-        return await Export(args[1], args[2], args[3], args.Contains("--audio"));
+        return await Export(args[1], args[2], args[3], Opt("--audio", "") is { Length: > 0 } wav ? [wav] : []);
 
     case "mic-test":
         foreach (var d in Vortice.MediaFoundation.MediaFactory.MFEnumAudioDeviceSources()) Console.WriteLine($"device: {d.FriendlyName}");
@@ -93,13 +93,13 @@ int Record(CaptureTarget target, double seconds, bool mic)
 {
     var store = new TempRecordingStore(tempRoot);
     string output = Opt("--out", store.CreateSessionPath());
-    IAudioCapturer? audio = mic && MfMicrophoneCapturer.IsDeviceAvailable() ? new MfMicrophoneCapturer() : null;
+    List<AudioInput> audio = mic && MfMicrophoneCapturer.IsDeviceAvailable() ? [new AudioInput(AudioSource.Microphone, new MfMicrophoneCapturer())] : [];
     var cursor = new PollingCursorStateSource();
 
     using var pipeline = new RecordingPipeline(new WgcScreenCapturer(), new MfRecordingEncoder(), cursor, audio);
     var sw = Stopwatch.StartNew();
     pipeline.Start(target, output);
-    Console.WriteLine($"recording {target.GetType().Name} for {seconds}s (audio={audio is not null}) ...");
+    Console.WriteLine($"recording {target.GetType().Name} for {seconds}s (audio={audio.Count}) ...");
 
     var cpuStart = Process.GetCurrentProcess().TotalProcessorTime;
     Thread.Sleep(TimeSpan.FromSeconds(seconds / 2));
@@ -126,22 +126,23 @@ int Record(CaptureTarget target, double seconds, bool mic)
     {
         var ffmpeg = FfmpegLocator.Find()!;
         var trim = TrimRange.Full(result.Duration);
-        var plan = new BitrateCalculator().Calculate(ExportPreset.Mail, trim.Duration, result.HasAudio, result.VideoSize).Plan!;
+        var audioPaths = result.AudioTracks.Select(t => t.Path).ToList();
+        var plan = new BitrateCalculator().Calculate(ExportPreset.Mail, trim.Duration, audioPaths.Count > 0, result.VideoSize).Plan!;
         new FfmpegExportTranscoder(ffmpeg, Path.Combine(tempRoot, "work"))
-            .ExportAsync(new ExportRequest(result.TempFilePath, exportPath, trim, plan, result.Cursor), null, CancellationToken.None).GetAwaiter().GetResult();
+            .ExportAsync(new ExportRequest(result.TempFilePath, audioPaths, exportPath, trim, plan, result.Cursor), null, CancellationToken.None).GetAwaiter().GetResult();
         Console.WriteLine($"  exported with cursor: {exportPath}");
     }
     return 0;
 }
 
-async Task<int> Export(string input, string presetName, string output, bool hasAudio)
+async Task<int> Export(string input, string presetName, string output, IReadOnlyList<string> audioPaths)
 {
     var ffmpeg = FfmpegLocator.Find() ?? throw new InvalidOperationException("ffmpeg not found");
     var preset = presetName switch { "mail" => ExportPreset.Mail, "standard" => ExportPreset.Standard, _ => ExportPreset.HighQuality };
 
     var probe = await ProbeDuration(ffmpeg, input);
     var trim = TrimRange.Full(probe.Duration);
-    var result = new BitrateCalculator().Calculate(preset, trim.Duration, hasAudio, probe.Size);
+    var result = new BitrateCalculator().Calculate(preset, trim.Duration, audioPaths.Count > 0, probe.Size);
     if (!result.Fits) { Console.Error.WriteLine(result.ErrorMessage); return 2; }
 
     var plan = result.Plan!;
@@ -149,7 +150,7 @@ async Task<int> Export(string input, string presetName, string output, bool hasA
     var sw = Stopwatch.StartNew();
     var transcoder = new FfmpegExportTranscoder(ffmpeg, Path.Combine(tempRoot, "work"));
     int lastPct = -1;
-    await transcoder.ExportAsync(new ExportRequest(input, Path.GetFullPath(output), trim, plan),
+    await transcoder.ExportAsync(new ExportRequest(input, audioPaths, Path.GetFullPath(output), trim, plan),
         new Progress<double>(p => { int pct = (int)(p * 100); if (pct / 10 != lastPct / 10) { lastPct = pct; Console.WriteLine($"  {pct}%"); } }),
         CancellationToken.None);
     Console.WriteLine($"exported: {output} {FileSizeText.Format(new FileInfo(output).Length)} ({new FileInfo(output).Length} bytes) in {sw.Elapsed.TotalSeconds:0.0}s");
@@ -182,7 +183,7 @@ async Task<int> CursorTest(string outDir)
     {
         var plan = new BitrateCalculator().Calculate(preset, trim.Duration, false, new PixelSize(640, 360)).Plan!;
         string output = Path.Combine(outDir, $"cursor-{preset.Kind}.mp4");
-        await transcoder.ExportAsync(new ExportRequest(src, output, trim, plan, track), null, CancellationToken.None);
+        await transcoder.ExportAsync(new ExportRequest(src, [], output, trim, plan, track), null, CancellationToken.None);
         Console.WriteLine($"exported {output} {FileSizeText.Format(new FileInfo(output).Length)}");
     }
     return 0;

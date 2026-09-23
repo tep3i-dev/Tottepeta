@@ -19,6 +19,9 @@
                 <Grid>
                     <MediaElement x:Name="Player" LoadedBehavior="Manual" UnloadedBehavior="Close" ScrubbingEnabled="True"
                                   Stretch="Uniform" MediaOpened="OnMediaOpened" MediaFailed="OnMediaFailed" />
+                    <!-- 音声は入力ごとの WAV を映像に合わせて鳴らす。含めない入力はミュートする -->
+                    <MediaElement x:Name="MicPlayer" LoadedBehavior="Manual" UnloadedBehavior="Close" Width="0" Height="0" IsHitTestVisible="False" />
+                    <MediaElement x:Name="SystemPlayer" LoadedBehavior="Manual" UnloadedBehavior="Close" Width="0" Height="0" IsHitTestVisible="False" />
                     <!-- 録画にはカーソルが入っていないので、含める場合は書き出しと同じスプライトを上に重ねて見せる -->
                     <Canvas x:Name="CursorCanvas" IsHitTestVisible="False" ClipToBounds="True">
                         <Image x:Name="CursorImage" Stretch="Fill" RenderOptions.BitmapScalingMode="HighQuality" />
@@ -66,6 +69,12 @@
             </ItemsControl>
 
             <DockPanel Grid.Row="3" Margin="4,16,4,0" LastChildFill="False">
+                <CheckBox x:Name="MicToggle" Content="マイクの音声" FontSize="14" VerticalAlignment="Center" VerticalContentAlignment="Center"
+                          Margin="0,0,20,0" Cursor="Hand" AutomationProperties.Name="マイクの音声を含める"
+                          ToolTip="録音したマイクの音声を動画に入れます" IsChecked="{Binding IncludeMicrophone, Mode=TwoWay}" />
+                <CheckBox x:Name="SystemAudioToggle" Content="PCの音" FontSize="14" VerticalAlignment="Center" VerticalContentAlignment="Center"
+                          Margin="0,0,20,0" Cursor="Hand" AutomationProperties.Name="PCの音を含める"
+                          ToolTip="録音したPCの音を動画に入れます" IsChecked="{Binding IncludeSystemAudio, Mode=TwoWay}" />
                 <CheckBox Content="マウスカーソルを含める" FontSize="14" VerticalAlignment="Center" VerticalContentAlignment="Center"
                           Margin="0,0,20,0" Cursor="Hand" AutomationProperties.Name="マウスカーソルを含める"
                           ToolTip="マウスカーソルとクリックの強調表示を動画に入れます"
@@ -81,7 +90,7 @@
                     </CheckBox.Style>
                 </CheckBox>
                 <TextBlock Text="{Binding Message}" Foreground="{StaticResource Warning}" FontSize="14" VerticalAlignment="Center"
-                           TextWrapping="Wrap" MaxWidth="620" />
+                           TextWrapping="Wrap" MaxWidth="360" />
                 <Button DockPanel.Dock="Right" Style="{StaticResource Primary}" Content="保存…" MinWidth="120"
                         IsEnabled="{Binding CanSave}" Click="OnSave" IsDefault="True" />
                 <Button DockPanel.Dock="Right" Style="{StaticResource Plain}" Content="破棄" Margin="0,0,10,0" Click="OnDiscard" />
