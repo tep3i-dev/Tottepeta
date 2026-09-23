@@ -25,7 +25,12 @@ public sealed class AppServices
         TempStore = new TempRecordingStore(Path.Combine(localAppData, "Temp", "Tottepeta"));
         Settings = UserSettings.Load(Path.Combine(localAppData, "Tottepeta", "settings.json"));
         Settings.PropertyChanged += (_, _) => Settings.Save();
+        // ffmpeg の機能の確認は数秒かかることがあるため、起動と同時に裏で始めておく（結果はキャッシュされる）。
+        Ffmpeg = Task.Run(() => new FfmpegProbe(Path.Combine(localAppData, "Tottepeta", "ffmpeg-probe.json")).SelectAsync());
     }
+
+    /// <summary>書き出しに使う ffmpeg（見つからなければ null。書き出せない ffmpeg のこともある）。</summary>
+    public Task<FfmpegCapabilities?> Ffmpeg { get; }
 
     public TempRecordingStore TempStore { get; }
     public UserSettings Settings { get; }
@@ -52,11 +57,13 @@ public sealed class AppServices
         return new RecordingSession(pipeline, micMeter, systemMeter);
     }
 
-    /// <summary>書き出しと予想サイズ用の解析の両方を行う。ffmpeg が見つからなければ null。</summary>
-    public FfmpegExportTranscoder? CreateTranscoder()
+    /// <summary>書き出しと予想サイズ用の解析の両方を行う。書き出せる ffmpeg が無ければ null。</summary>
+    public async Task<FfmpegExportTranscoder?> CreateTranscoderAsync()
     {
-        var ffmpeg = FfmpegLocator.Find();
-        return ffmpeg is null ? null : new FfmpegExportTranscoder(ffmpeg, Path.Combine(TempStore.RootDirectory, "work"));
+        var ffmpeg = await Ffmpeg;
+        return ffmpeg is { CanExport: true, Encoder: { } encoder }
+            ? new FfmpegExportTranscoder(ffmpeg.Path, Path.Combine(TempStore.RootDirectory, "work"), encoder)
+            : null;
     }
 }
 

@@ -29,7 +29,8 @@ public sealed class PresetOption : INotifyPropertyChanged
     public bool Fits { get => _fits; private set => Set(ref _fits, value); }
     public bool IsSelected { get => _isSelected; set => Set(ref _isSelected, value); }
 
-    internal void Update(ExportPlanResult result)
+    /// <param name="estimating">解析中なら true。解析できない ffmpeg なら false（予想サイズは出さない）。</param>
+    internal void Update(ExportPlanResult result, bool estimating)
     {
         Result = result;
         Fits = result.Fits;
@@ -38,7 +39,8 @@ public sealed class PresetOption : INotifyPropertyChanged
         {
             null => "収まりません",
             { EstimatedBytes: { } bytes } => "約 " + FileSizeText.Format(bytes),
-            _ => "見積もり中…",
+            _ when estimating => "見積もり中…",
+            _ => Preset.MaxBytes is { } max ? FileSizeText.Format(max) + " 以下" : "—",
         };
     }
 
@@ -67,6 +69,8 @@ public sealed class PreviewViewModel : INotifyPropertyChanged, IDisposable
     private bool _cropEnabled;
     private PixelRect _cropRect;
     private ComplexityProfile? _profile;
+    private VideoEncoder _encoder = VideoEncoder.X264;
+    private bool _canEstimate = true;
 
     public PreviewViewModel(IExportPlanner planner, RecordingResult recording, UserSettings settings)
     {
@@ -156,6 +160,16 @@ public sealed class PreviewViewModel : INotifyPropertyChanged, IDisposable
         }
     }
 
+    /// <summary>書き出しに使うエンコーダと、予想サイズを出せるか（見つかった ffmpeg で決まる）。</summary>
+    public void SetFfmpeg(VideoEncoder encoder, bool canEstimate)
+    {
+        _encoder = encoder;
+        _canEstimate = canEstimate;
+        Recalculate();
+    }
+
+    public VideoEncoder Encoder => _encoder;
+
     /// <summary>書き出す音声のチャンネル数。マイクだけならモノラル、PC の音を含めばステレオ。</summary>
     public int AudioChannels => IncludeSystemAudio ? 2 : IncludeMicrophone ? 1 : 0;
 
@@ -220,8 +234,8 @@ public sealed class PreviewViewModel : INotifyPropertyChanged, IDisposable
         foreach (var p in Presets)
         {
             var size = OutputSizeFor(p.Preset);
-            long? estimate = _profile?.EstimateVideoBytes(_trim, p.Preset.Crf, size);
-            p.Update(_planner.Plan(p.Preset, _trim.Duration, AudioChannels, size, estimate));
+            long? estimate = _profile?.EstimateVideoBytes(_trim, p.Preset.Crf, size, _encoder);
+            p.Update(_planner.Plan(p.Preset, _trim.Duration, AudioChannels, size, estimate, _encoder), _canEstimate);
         }
         Notify();
     }

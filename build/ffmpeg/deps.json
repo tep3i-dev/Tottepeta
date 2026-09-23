@@ -1,0 +1,10 @@
+{
+  "_comment": "アプリのリリースに同梱する ffmpeg。ffmpeg-deps ワークフローで作ったリリースのタグと、その SHA256SUMS を写す。空のままではリリースを作れない。",
+  "tag": "",
+  "sha256": {
+    "ffmpeg-lgpl-win64.zip": "",
+    "ffmpeg-lgpl-sources.tar": "",
+    "ffmpeg-gpl-win64.zip": "",
+    "ffmpeg-gpl-sources.tar": ""
+  }
+}

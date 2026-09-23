@@ -7,24 +7,32 @@ namespace Tottepeta.Windows.Export;
 
 /// <summary>
 /// Stage2：同梱の ffmpeg を子プロセスとして起動して書き出す。
-/// 上限のあるプリセットは、書き出した実際の容量を確かめ、超えていれば上限から逆算した2パスで作り直す
-/// （見積もりが外れても上限は必ず守る）。
+/// 上限のあるプリセットは、書き出した実際の容量を確かめ、超えていれば作り直す（見積もりが外れても上限は必ず守る）。
+/// libx264 は上限から逆算した2パスで、2パスの無いエンコーダは実測に合わせて画質の段階を下げて作り直す。
 /// </summary>
 public sealed class FfmpegExportTranscoder : IExportTranscoder, IExportAnalyzer
 {
     /// <summary>2パスでも上限を超えたときの作り直しで、ビットレートに掛ける余裕。</summary>
     private const double RetryMargin = 0.97;
 
+    /// <summary>画質の段階を下げての作り直しの回数の上限（2パスの無いエンコーダ）。</summary>
+    private const int MaxLevelRetries = 3;
+
     private const int StderrTailLines = 40;
 
     private readonly string _ffmpegPath;
     private readonly string _workDirectory;
+    private readonly VideoEncoder _encoder;
 
-    public FfmpegExportTranscoder(string ffmpegPath, string workDirectory)
+    /// <param name="encoder">この ffmpeg で使うエンコーダ（<see cref="FfmpegProbe"/> で確かめたもの）。解析に使う。</param>
+    public FfmpegExportTranscoder(string ffmpegPath, string workDirectory, VideoEncoder encoder = VideoEncoder.X264)
     {
         _ffmpegPath = ffmpegPath;
         _workDirectory = workDirectory;
+        _encoder = encoder;
     }
+
+    public VideoEncoder Encoder => _encoder;
 
     public async Task ExportAsync(ExportRequest request, IProgress<double>? progress, CancellationToken cancellationToken)
     {
@@ -45,6 +53,7 @@ public sealed class FfmpegExportTranscoder : IExportTranscoder, IExportAnalyzer
         {
             var plan = request.Plan;
             bool retriedTwoPass = false;
+            int levelRetries = 0;
             while (true)
             {
                 var passes = FfmpegArguments.Build(request.SourcePath, request.SourceSize, request.AudioPaths, partial, request.Trim, plan, passLog, "NUL", cursorFile, request.Crop);
@@ -59,11 +68,19 @@ public sealed class FfmpegExportTranscoder : IExportTranscoder, IExportAnalyzer
                 if (plan.MaxBytes is not { } max || size <= max) break;
 
                 // 上限を超えた：画質基準なら2パスへ、2パスでも超えたら実測に合わせて1度だけ絞り直す。
+                // 2パスの無いエンコーダは、実測との比から必要な段数だけ画質を下げる。
                 if (plan.Fallback is { } fallback) plan = fallback;
                 else if (plan.Mode == ExportEncodeMode.TwoPassVbr && !retriedTwoPass)
                 {
                     plan = plan with { VideoBitrateBps = (long)(plan.VideoBitrateBps * (max / (double)size) * RetryMargin) };
                     retriedTwoPass = true;
+                }
+                else if (!EncoderSettings.SupportsTwoPass(plan.Encoder) && levelRetries < MaxLevelRetries)
+                {
+                    int steps = Math.Max(1, (int)Math.Ceiling(Math.Log(size / (max * RetryMargin)) / Math.Log(EncoderSettings.LevelStepFactor(plan.Encoder))));
+                    if (plan.Crf + steps > EncoderSettings.MaxLevel) throw new ExportFailedException(ExportPlanner.TooLongMessage);
+                    plan = plan with { Crf = plan.Crf + steps };
+                    levelRetries++;
                 }
                 else throw new ExportFailedException(ExportPlanner.TooLongMessage);
             }
@@ -169,7 +186,7 @@ public sealed class FfmpegExportTranscoder : IExportTranscoder, IExportAnalyzer
         string stats = Path.Combine(_workDirectory, "analysis-" + Guid.NewGuid().ToString("N")[..8] + ".txt");
         try
         {
-            var args = FfmpegArguments.BuildAnalysis(sourcePath, sourceSize, crop, outputSize, stats, "NUL");
+            var args = FfmpegArguments.BuildAnalysis(sourcePath, sourceSize, crop, outputSize, stats, "NUL", _encoder);
             await RunAsync(args, stdinFeed: null, t => progress?.Report(Math.Clamp(t / duration, 0, 1)), cancellationToken);
             return ComplexityProfile.Parse(await File.ReadAllLinesAsync(stats, cancellationToken), outputSize);
         }

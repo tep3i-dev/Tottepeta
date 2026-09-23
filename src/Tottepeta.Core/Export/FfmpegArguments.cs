@@ -11,23 +11,6 @@ namespace Tottepeta.Core.Export;
 /// </summary>
 public static class FfmpegArguments
 {
-    public const string VideoCodec = "libx264";
-
-    /// <summary>
-    /// 本番の書き出し。画面素材の実測で medium より約 12% 小さく、画質も上がる（参照フレーム数と動き探索の差）。
-    /// 速度は 8 スレッドで 1080p の実時間の約 2 倍。
-    /// </summary>
-    public const string X264Preset = "slower";
-
-    /// <summary>大きな映像（4K 等）で <see cref="X264Preset"/> が遅すぎる場合の代わり。</summary>
-    public const string X264PresetLarge = "slow";
-
-    /// <summary>これより画素数が多い映像では <see cref="X264PresetLarge"/> を使う。</summary>
-    private const long LargePixels = 2560L * 1600;
-
-    /// <summary>予想サイズ用の解析エンコード。本番（slower）との符号量の比が約 1.0 で、実時間の約 20 倍で終わる。</summary>
-    public const string AnalysisPreset = "veryfast";
-
     private const string ColorTags = "bt709";
 
     /// <summary>キーフレーム間隔（秒）。静止の多い資料画面では長めにして容量を本文へ回す。</summary>
@@ -130,19 +113,17 @@ public static class FfmpegArguments
         if (audioInputs.Count == 1) a.AddRange(["-map", $"{firstAudio}:a:0"]);
         else if (audioInputs.Count > 1) a.AddRange(["-map", "[a]"]);
 
+        a.AddRange(EncoderSettings.CodecArgs(plan.Encoder, plan.OutputSize));
         a.AddRange(
         [
-            "-c:v", VideoCodec,
-            "-preset", PresetFor(plan.OutputSize),
-            "-profile:v", "high",
-            "-pix_fmt", "yuv420p",
             "-g", (plan.Fps * KeyframeIntervalSeconds).ToString(CultureInfo.InvariantCulture),
             "-colorspace", ColorTags, "-color_primaries", ColorTags, "-color_trc", ColorTags, "-color_range", "tv",
         ]);
 
+        a.AddRange(EncoderSettings.ColorTagFilterArgs(plan.Encoder));
         if (plan.Mode == ExportEncodeMode.Crf)
         {
-            a.AddRange(["-crf", plan.Crf.ToString(CultureInfo.InvariantCulture)]);
+            a.AddRange(EncoderSettings.QualityArgs(plan.Encoder, plan.Crf));
         }
         else
         {
@@ -173,21 +154,27 @@ public static class FfmpegArguments
     /// 予想サイズ用の解析エンコード（録画全体、音声なし、出力は捨てる）。フレームごとの符号量を
     /// <paramref name="statsFile"/> に <c>{t} {size}</c> の形で書く（<see cref="ComplexityProfile.Parse"/> で読む）。
     /// </summary>
+    /// <param name="encoder">書き出しと同じエンコーダ（libx264 は高速な設定で代用する）。</param>
     public static IReadOnlyList<string> BuildAnalysis(
-        string inputPath, PixelSize sourceSize, PixelRect? crop, PixelSize outputSize, string statsFile, string nullDevice)
+        string inputPath, PixelSize sourceSize, PixelRect? crop, PixelSize outputSize, string statsFile, string nullDevice,
+        VideoEncoder encoder = VideoEncoder.X264)
     {
-        return
-        [
+        var a = new List<string>
+        {
             "-hide_banner", "-nostdin", "-y",
             "-progress", "pipe:1", "-nostats",
             "-i", inputPath,
             "-map", "0:v:0", "-vf", VideoChain(ExportPlanner.DefaultFps, sourceSize, crop, outputSize),
-            "-c:v", VideoCodec, "-preset", AnalysisPreset, "-profile:v", "high", "-pix_fmt", "yuv420p",
-            "-crf", ComplexityProfile.ReferenceCrf.ToString(CultureInfo.InvariantCulture),
+        };
+        a.AddRange(EncoderSettings.CodecArgs(encoder, outputSize, analysis: true));
+        a.AddRange(EncoderSettings.QualityArgs(encoder, ComplexityProfile.ReferenceCrf));
+        a.AddRange(
+        [
             "-g", (ExportPlanner.DefaultFps * KeyframeIntervalSeconds).ToString(CultureInfo.InvariantCulture),
             "-stats_enc_post", statsFile, "-stats_enc_post_fmt", "{t} {size}",
             "-an", "-f", "null", nullDevice,
-        ];
+        ]);
+        return a;
     }
 
     /// <summary>
@@ -200,9 +187,6 @@ public static class FfmpegArguments
         + (crop is { } c ? $",crop={c.Width}:{c.Height}:{c.X}:{c.Y}" : "")
         + $",scale={output.Width}:{output.Height}:flags=lanczos"
         + $":in_color_matrix={RecordingColor.FfmpegMatrix(source.Height)}:out_color_matrix=bt709:in_range=tv:out_range=tv";
-
-    private static string PresetFor(PixelSize output) =>
-        output.Width * (long)output.Height > LargePixels ? X264PresetLarge : X264Preset;
 
     private static string Seconds(TimeSpan t) => t.TotalSeconds.ToString("0.000", CultureInfo.InvariantCulture);
 }
