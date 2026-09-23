@@ -1,0 +1,146 @@
+<Window x:Class="Tottepeta.App.Views.PreviewWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:c="clr-namespace:Tottepeta.App.Controls"
+        xmlns:v="clr-namespace:Tottepeta.App.Views"
+        Title="Tottepeta - 保存" Style="{StaticResource AppWindow}"
+        Width="1000" Height="780" MinWidth="760" MinHeight="600" WindowStartupLocation="CenterScreen">
+    <Grid>
+        <Grid Margin="24,20,24,20">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <!-- 上部：動画プレビュー -->
+            <Border Background="Black" CornerRadius="10" ClipToBounds="True" MouseLeftButtonUp="OnTogglePlay" Cursor="Hand">
+                <Grid>
+                    <MediaElement x:Name="Player" LoadedBehavior="Manual" UnloadedBehavior="Close" ScrubbingEnabled="True"
+                                  Stretch="Uniform" MediaOpened="OnMediaOpened" MediaFailed="OnMediaFailed" />
+                    <!-- 音声は入力ごとの WAV を映像に合わせて鳴らす。含めない入力はミュートする -->
+                    <MediaElement x:Name="MicPlayer" LoadedBehavior="Manual" UnloadedBehavior="Close" Width="0" Height="0" IsHitTestVisible="False" />
+                    <MediaElement x:Name="SystemPlayer" LoadedBehavior="Manual" UnloadedBehavior="Close" Width="0" Height="0" IsHitTestVisible="False" />
+                    <!-- 録画にはカーソルが入っていないので、含める場合は書き出しと同じスプライトを上に重ねて見せる -->
+                    <Canvas x:Name="CursorCanvas" IsHitTestVisible="False" ClipToBounds="True">
+                        <Image x:Name="CursorImage" Stretch="Fill" RenderOptions.BitmapScalingMode="HighQuality" />
+                    </Canvas>
+                    <!-- 切り抜き枠。切り抜きをオンにしたときだけ出す -->
+                    <c:CropOverlay x:Name="CropFrame" Visibility="Collapsed" />
+                    <Border x:Name="PlayBadge" Width="64" Height="64" CornerRadius="32" Background="#99000000" IsHitTestVisible="False">
+                        <TextBlock Text="&#xE768;" FontFamily="{StaticResource IconFont}" FontSize="26" Foreground="White"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center" Margin="4,0,0,0" />
+                    </Border>
+                </Grid>
+            </Border>
+
+            <!-- 中央：前後トリムのタイムライン -->
+            <StackPanel Grid.Row="1" Margin="0,16,0,0">
+                <c:TrimTimeline x:Name="Timeline" />
+                <DockPanel Margin="2,8,2,0">
+                    <TextBlock Text="{Binding TrimText}" DockPanel.Dock="Right" VerticalAlignment="Center" FontSize="13" FontFamily="Consolas, Yu Gothic UI" />
+                    <TextBlock Text="{Binding SizeText}" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="0,0,16,0"
+                               FontSize="13" FontFamily="Consolas, Yu Gothic UI" Foreground="{StaticResource InkMuted}" ToolTip="書き出す映像の大きさ" />
+                    <CheckBox DockPanel.Dock="Right" Margin="0,0,16,0" FontSize="13" VerticalAlignment="Center" VerticalContentAlignment="Center"
+                              Cursor="Hand" AutomationProperties.Name="映像を切り抜く" IsChecked="{Binding CropEnabled, Mode=TwoWay}"
+                              ToolTip="映像の上の枠をドラッグして、書き出す範囲を選びます">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE7A8;" FontFamily="{StaticResource IconFont}" FontSize="13" VerticalAlignment="Center" Margin="2,0,5,0" />
+                            <TextBlock Text="映像を切り抜く" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </CheckBox>
+                    <TextBlock Text="左右のハンドルで前後を切り取れます" Foreground="{StaticResource InkMuted}" FontSize="12" VerticalAlignment="Center" />
+                </DockPanel>
+            </StackPanel>
+
+            <!-- 下部：プリセット3つ。各ボタンに予想ファイルサイズ -->
+            <StackPanel Grid.Row="2" Margin="0,18,0,0">
+            <!-- ffmpeg が足りないときだけ出す知らせ（書き出せない / 画質が下がる / 予想サイズが出ない） -->
+            <Border x:Name="FfmpegNoticeBar" Background="#FFFFF4E5" BorderBrush="#FFF5C98B" BorderThickness="1" CornerRadius="8"
+                    Padding="12,8" Margin="4,0,4,12" Visibility="Collapsed">
+                <DockPanel>
+                    <TextBlock Text="&#xE7BA;" FontFamily="{StaticResource IconFont}" FontSize="15" Foreground="{StaticResource Warning}"
+                               VerticalAlignment="Top" Margin="0,2,10,0" />
+                    <TextBlock x:Name="FfmpegNoticeText" TextWrapping="Wrap" FontSize="13" Foreground="{StaticResource Ink}" />
+                </DockPanel>
+            </Border>
+            <ItemsControl ItemsSource="{Binding Presets}">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <UniformGrid Columns="3" />
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate DataType="{x:Type v:PresetOption}">
+                        <RadioButton Style="{StaticResource PresetCard}" GroupName="Preset" Margin="4,0"
+                                     IsChecked="{Binding IsSelected, Mode=TwoWay}" AutomationProperties.Name="{Binding Name}">
+                            <StackPanel>
+                                <TextBlock Text="{Binding Name}" FontSize="17" FontWeight="SemiBold" />
+                                <TextBlock Text="{Binding Description}" FontSize="12" Foreground="{StaticResource InkMuted}" Margin="0,2,0,6" />
+                                <TextBlock x:Name="Size" Text="{Binding SizeText}" FontSize="15" />
+                            </StackPanel>
+                        </RadioButton>
+                        <DataTemplate.Triggers>
+                            <DataTrigger Binding="{Binding Fits}" Value="False">
+                                <Setter TargetName="Size" Property="Foreground" Value="{StaticResource Warning}" />
+                            </DataTrigger>
+                        </DataTemplate.Triggers>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            </StackPanel>
+
+            <DockPanel Grid.Row="3" Margin="4,16,4,0" LastChildFill="False">
+                <!-- 録音した入力ごとの「含める」と、再生位置の音量（音が入っているかの確認用） -->
+                <StackPanel x:Name="MicGroup" Orientation="Horizontal" Margin="0,0,20,0" VerticalAlignment="Center">
+                    <CheckBox Content="マイクの音声" FontSize="14" VerticalAlignment="Center" VerticalContentAlignment="Center"
+                              Cursor="Hand" AutomationProperties.Name="マイクの音声を含める"
+                              ToolTip="録音したマイクの音声を動画に入れます" IsChecked="{Binding IncludeMicrophone, Mode=TwoWay}" />
+                    <c:AudioLevelBar x:Name="MicLevel" Width="48" Margin="8,0,0,0" VerticalAlignment="Center"
+                                     TrackBrush="{StaticResource Stroke}" ToolTip="再生位置のマイクの音量" />
+                </StackPanel>
+                <StackPanel x:Name="SystemAudioGroup" Orientation="Horizontal" Margin="0,0,20,0" VerticalAlignment="Center">
+                    <CheckBox Content="PCの音" FontSize="14" VerticalAlignment="Center" VerticalContentAlignment="Center"
+                              Cursor="Hand" AutomationProperties.Name="PCの音を含める"
+                              ToolTip="録音したPCの音を動画に入れます" IsChecked="{Binding IncludeSystemAudio, Mode=TwoWay}" />
+                    <c:AudioLevelBar x:Name="SystemLevel" Width="48" Margin="8,0,0,0" VerticalAlignment="Center"
+                                     TrackBrush="{StaticResource Stroke}" ToolTip="再生位置のPCの音の音量" />
+                </StackPanel>
+                <CheckBox Content="マウスカーソルを含める" FontSize="14" VerticalAlignment="Center" VerticalContentAlignment="Center"
+                          Margin="0,0,20,0" Cursor="Hand" AutomationProperties.Name="マウスカーソルを含める"
+                          ToolTip="マウスカーソルとクリックの強調表示を動画に入れます"
+                          IsChecked="{Binding IncludeCursor, Mode=TwoWay}">
+                    <CheckBox.Style>
+                        <Style TargetType="CheckBox">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding CanIncludeCursor}" Value="False">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </CheckBox.Style>
+                </CheckBox>
+                <TextBlock Text="{Binding Message}" Foreground="{StaticResource Warning}" FontSize="14" VerticalAlignment="Center"
+                           TextWrapping="Wrap" MaxWidth="360" />
+                <Button DockPanel.Dock="Right" Style="{StaticResource Primary}" Content="保存…" MinWidth="120"
+                        IsEnabled="{Binding CanSave}" Click="OnSave" IsDefault="True" />
+                <Button DockPanel.Dock="Right" Style="{StaticResource Plain}" Content="破棄" Margin="0,0,10,0" Click="OnDiscard" />
+            </DockPanel>
+        </Grid>
+
+        <!-- 書き出し中 -->
+        <Grid x:Name="ExportingPanel" Background="#CCF7F7F8" Visibility="Collapsed">
+            <Border Background="White" CornerRadius="14" Padding="32,26" HorizontalAlignment="Center" VerticalAlignment="Center"
+                    BorderBrush="{StaticResource Stroke}" BorderThickness="1" Width="440">
+                <StackPanel>
+                    <TextBlock x:Name="ExportTitle" Text="書き出し中…" FontSize="18" FontWeight="SemiBold" />
+                    <ProgressBar x:Name="ExportProgress" Height="8" Margin="0,16,0,8" Minimum="0" Maximum="1"
+                                 Foreground="{StaticResource Accent}" Background="{StaticResource Stroke}" BorderThickness="0" />
+                    <TextBlock x:Name="ExportPercent" Text="0%" Foreground="{StaticResource InkMuted}" />
+                    <Button Style="{StaticResource Plain}" Content="キャンセル" HorizontalAlignment="Right" Margin="0,12,0,0" Click="OnCancelExport" />
+                </StackPanel>
+            </Border>
+        </Grid>
+    </Grid>
+</Window>

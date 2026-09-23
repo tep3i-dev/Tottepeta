@@ -1,0 +1,35 @@
+<Window x:Class="Tottepeta.App.Views.RecordingOverlayWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:c="clr-namespace:Tottepeta.App.Controls"
+        Title="Tottepeta - 録画中" FontFamily="{StaticResource UiFont}"
+        WindowStyle="None" AllowsTransparency="True" Background="Transparent" Topmost="True"
+        ResizeMode="NoResize" SizeToContent="WidthAndHeight" ShowInTaskbar="True" ShowActivated="False"
+        WindowStartupLocation="Manual">
+    <!-- 仕様§5.2：常に最前面・ドラッグで移動できる小さなバー。経過時間・一時停止・停止と、録音中の音量メーター。 -->
+    <Border x:Name="Bar" Background="#E61D1D1F" CornerRadius="21" Padding="14,4,4,4" MouseLeftButtonDown="OnDrag" Cursor="SizeAll">
+        <StackPanel Orientation="Horizontal">
+            <Ellipse x:Name="Dot" Width="10" Height="10" Fill="{StaticResource Record}" VerticalAlignment="Center" />
+            <TextBlock x:Name="ElapsedText" Text="0:00" Foreground="White" FontSize="15" FontFamily="Consolas, Yu Gothic UI"
+                       VerticalAlignment="Center" Margin="8,0,10,0" MinWidth="44" />
+            <TextBlock x:Name="PausedText" Text="一時停止中" Foreground="#FFFFB020" FontSize="12" VerticalAlignment="Center"
+                       Margin="0,0,8,0" Visibility="Collapsed" />
+            <Button x:Name="PauseButton" Style="{StaticResource BarIcon}" Content="&#xE769;" Click="OnPause" AutomationProperties.Name="一時停止"
+                    ToolTip="一時停止 / 再開 (Ctrl+Shift+P)" Cursor="Hand" />
+            <Button Style="{StaticResource BarIcon}" Click="OnStop" AutomationProperties.Name="停止" ToolTip="停止 (Ctrl+Shift+S)" Margin="2,0,0,0" Cursor="Hand">
+                <Rectangle Width="12" Height="12" Fill="{StaticResource Record}" RadiusX="2" RadiusY="2" />
+            </Button>
+            <!-- 録音している入力ごとの音量。録音しない入力の行は出さない。 -->
+            <StackPanel x:Name="Meters" VerticalAlignment="Center" Margin="8,0,12,0" Visibility="Collapsed">
+                <StackPanel x:Name="MicRow" Orientation="Horizontal" Margin="0,1" Visibility="Collapsed" ToolTip="マイクの音量">
+                    <TextBlock Text="&#xE720;" FontFamily="{StaticResource IconFont}" FontSize="10" Foreground="#CCFFFFFF" Width="15" VerticalAlignment="Center" />
+                    <c:AudioLevelBar x:Name="MicLevel" Width="56" TrackBrush="#40FFFFFF" VerticalAlignment="Center" />
+                </StackPanel>
+                <StackPanel x:Name="SystemRow" Orientation="Horizontal" Margin="0,1" Visibility="Collapsed" ToolTip="PCの音の音量">
+                    <TextBlock Text="&#xE767;" FontFamily="{StaticResource IconFont}" FontSize="10" Foreground="#CCFFFFFF" Width="15" VerticalAlignment="Center" />
+                    <c:AudioLevelBar x:Name="SystemLevel" Width="56" TrackBrush="#40FFFFFF" VerticalAlignment="Center" />
+                </StackPanel>
+            </StackPanel>
+        </StackPanel>
+    </Border>
+</Window>
