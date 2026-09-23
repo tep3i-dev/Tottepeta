@@ -156,9 +156,11 @@ CONFIGURE_LINE="$(sed -n 's/^#define FFMPEG_CONFIGURATION "\(.*\)"$/\1/p' config
 SRCPKG="$WORK/srcpkg/ffmpeg-$VARIANT-sources"
 rm -rf "$WORK/srcpkg" && mkdir -p "$SRCPKG"
 cp "$SRC/ffmpeg-$FFMPEG_VERSION.tar.xz" "$SRCPKG/"
-for d in nv-codec-headers AMF libvpl $([[ "$VARIANT" == gpl ]] && echo x264); do
+for d in nv-codec-headers libvpl $([[ "$VARIANT" == gpl ]] && echo x264); do
   git -C "$SRC/$d" archive --format=tar --prefix="$d/" HEAD | xz -T0 >"$SRCPKG/$d.tar.xz"
 done
+# AMF はリポジトリ全体（サンプル・バイナリ込みで約 260MB）ではなく、ビルドに使うヘッダ（MIT）だけを入れる。
+git -C "$SRC/AMF" archive --format=tar --prefix="AMF/" HEAD LICENSE.txt amf/public/include | xz -T0 >"$SRCPKG/AMF-headers.tar.xz"
 cp "$HERE/build.sh" "$HERE/versions.env" "$SRCPKG/"
 tar -C "$WORK/srcpkg" -cf "$OUT/ffmpeg-$VARIANT-sources.tar" "ffmpeg-$VARIANT-sources"
 
