@@ -13,6 +13,8 @@ jobs:
   build:
     runs-on: ubuntu-24.04
     strategy:
+      # 片方が失敗しても、もう片方の結果（ログ）が得られるように止めない。
+      fail-fast: false
       matrix:
         variant: [lgpl, gpl]
     steps:
@@ -25,6 +27,16 @@ jobs:
 
       - name: Build ffmpeg (${{ matrix.variant }})
         run: bash build/ffmpeg/build.sh ${{ matrix.variant }}
+
+      - name: Upload build logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-logs-${{ matrix.variant }}
+          path: |
+            work-${{ matrix.variant }}/logs/
+            work-${{ matrix.variant }}/src/ffmpeg/ffbuild/config.log
+          if-no-files-found: ignore
 
       - uses: actions/upload-artifact@v4
         with:

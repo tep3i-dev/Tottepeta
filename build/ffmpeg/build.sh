@@ -24,9 +24,26 @@ PREFIX="$WORK/prefix"
 SRC="$WORK/src"
 HOST=x86_64-w64-mingw32
 JOBS="$(nproc)"
-mkdir -p "$PREFIX" "$SRC" "$OUT"
+LOGS="$WORK/logs"
+mkdir -p "$PREFIX" "$SRC" "$OUT" "$LOGS"
 export PKG_CONFIG_PATH="$PREFIX/lib/pkgconfig"
 export PKG_CONFIG_LIBDIR="$PREFIX/lib/pkgconfig"
+
+# 各段階の出力はログファイルに残し、失敗したらどの段階かとログの末尾を出す（CI で原因が分かるように）。
+STEP=""
+run() { # name command...
+  STEP="$1"; shift
+  echo "::group::$STEP"
+  echo "+ $*"
+  if ! "$@" >"$LOGS/$STEP.log" 2>&1; then
+    echo "::endgroup::"
+    echo "::error::$STEP failed（$LOGS/$STEP.log）"
+    tail -n 80 "$LOGS/$STEP.log"
+    [[ "$STEP" == ffmpeg-configure && -f "$SRC/ffmpeg/ffbuild/config.log" ]] && { echo "--- ffbuild/config.log"; tail -n 80 "$SRC/ffmpeg/ffbuild/config.log"; }
+    exit 1
+  fi
+  echo "::endgroup::"
+}
 
 fetch_git() { # name url ref
   local dir="$SRC/$1"
@@ -48,7 +65,7 @@ fi
 
 # --- NVENC のヘッダ（ヘッダのみ。実行時にドライバの DLL を読み込む）
 fetch_git nv-codec-headers https://github.com/FFmpeg/nv-codec-headers.git "refs/tags/$NV_CODEC_HEADERS_TAG"
-make -C "$SRC/nv-codec-headers" PREFIX="$PREFIX" install >/dev/null
+run nv-codec-headers make -C "$SRC/nv-codec-headers" PREFIX="$PREFIX" install
 
 # --- AMF のヘッダ（ヘッダのみ。実行時にドライバの DLL を読み込む）
 fetch_git AMF https://github.com/GPUOpen-LibrariesAndSDKs/AMF.git "refs/tags/$AMF_TAG"
@@ -57,19 +74,29 @@ cp -r "$SRC/AMF/amf/public/include/." "$PREFIX/include/AMF/"
 
 # --- Quick Sync のディスパッチャ（静的ライブラリ。実行時に Intel の DLL を読み込む）
 fetch_git libvpl https://github.com/intel/libvpl.git "refs/tags/$LIBVPL_TAG"
-cmake -S "$SRC/libvpl" -B "$WORK/libvpl-build" -G "Unix Makefiles" \
+run libvpl-configure cmake -S "$SRC/libvpl" -B "$WORK/libvpl-build" -G "Unix Makefiles" \
   -DCMAKE_SYSTEM_NAME=Windows -DCMAKE_C_COMPILER=$HOST-gcc -DCMAKE_CXX_COMPILER=$HOST-g++ -DCMAKE_RC_COMPILER=$HOST-windres \
-  -DCMAKE_INSTALL_PREFIX="$PREFIX" -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF \
-  -DBUILD_TESTS=OFF -DBUILD_EXAMPLES=OFF -DINSTALL_EXAMPLES=OFF -DBUILD_TOOLS=OFF -DINSTALL_DEV=ON >/dev/null
-cmake --build "$WORK/libvpl-build" -j "$JOBS" >/dev/null
-cmake --install "$WORK/libvpl-build" >/dev/null
+  -DCMAKE_INSTALL_PREFIX="$PREFIX" -DCMAKE_INSTALL_LIBDIR=lib -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF \
+  -DBUILD_TESTS=OFF -DBUILD_EXAMPLES=OFF -DINSTALL_EXAMPLES=OFF -DINSTALL_DEV=ON
+run libvpl-build cmake --build "$WORK/libvpl-build" -j "$JOBS"
+run libvpl-install cmake --install "$WORK/libvpl-build"
+# 静的リンクでは、ディスパッチャ（C++）が使う標準ライブラリと COM のライブラリも ffmpeg にリンクする必要があるが、
+# vpl.pc の Libs.private に入っていないため、ffmpeg の configure の検出（pkg-config --static）で失敗する。足しておく。
+VPL_PC="$PREFIX/lib/pkgconfig/vpl.pc"
+[[ -f "$VPL_PC" ]] || { echo "::error::vpl.pc が見つかりません"; find "$PREFIX" -name '*.pc'; exit 1; }
+if grep -q '^Libs.private:' "$VPL_PC"; then sed -i 's/^Libs.private:.*/& -lstdc++ -lole32 -luuid -ladvapi32/' "$VPL_PC"
+else echo 'Libs.private: -lstdc++ -lole32 -luuid -ladvapi32' >>"$VPL_PC"; fi
 
 # --- x264（GPL 版のみ）
 ENABLE_GPL=()
 if [[ "$VARIANT" == gpl ]]; then
   fetch_git x264 https://code.videolan.org/videolan/x264.git "$X264_COMMIT"
-  (cd "$SRC/x264" && ./configure --host=$HOST --cross-prefix=$HOST- --prefix="$PREFIX" \
-      --enable-static --disable-cli --disable-opencl --enable-strip >/dev/null && make -j "$JOBS" >/dev/null && make install >/dev/null)
+  cd "$SRC/x264"
+  run x264-configure ./configure --host=$HOST --cross-prefix=$HOST- --prefix="$PREFIX" \
+      --enable-static --disable-cli --disable-opencl --enable-strip
+  run x264-build make -j "$JOBS"
+  run x264-install make install
+  cd - >/dev/null
   ENABLE_GPL=(--enable-gpl --enable-libx264 --enable-encoder=libx264)
 fi
 
@@ -77,7 +104,7 @@ fi
 #     --disable-autodetect で、意図しない（nonfree や GPL の）部品が紛れ込まないようにする。--enable-nonfree は絶対に付けない。
 cd "$SRC/ffmpeg"
 make distclean >/dev/null 2>&1 || true
-./configure \
+run ffmpeg-configure ./configure \
   --prefix="$PREFIX" --arch=x86_64 --target-os=mingw32 --cross-prefix=$HOST- \
   --pkg-config=pkg-config --pkg-config-flags=--static \
   --extra-cflags="-I$PREFIX/include" --extra-ldflags="-L$PREFIX/lib -static" \
@@ -95,8 +122,8 @@ make distclean >/dev/null 2>&1 || true
   --enable-mediafoundation --enable-amf --enable-ffnvcodec --enable-nvenc --enable-libvpl \
   --enable-filter=fps,crop,scale,overlay,sendcmd,format,pan,amix,aresample,aformat,null,anull \
   "${ENABLE_GPL[@]}" \
-  --extra-version="tottepeta-$VARIANT" >"$WORK/configure.log"
-make -j "$JOBS" >/dev/null
+  --extra-version="tottepeta-$VARIANT"
+run ffmpeg-build make -j "$JOBS"
 $HOST-strip ffmpeg.exe
 
 # --- 配布用の zip
