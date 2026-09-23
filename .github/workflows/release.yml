@@ -1,0 +1,98 @@
+# v* のタグを push すると、3通りの ffmpeg 同梱（なし / LGPL / GPL）× ポータブル・インストーラーを作り、下書きのリリースに置く。
+# 同梱する ffmpeg は ffmpeg-deps ワークフローで作ったもので、build/ffmpeg/deps.json の SHA256 で照合する。
+name: release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      version:
+        description: '版（例 0.1.0）。タグ以外から試すとき'
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Version
+        id: version
+        shell: pwsh
+        run: |
+          $v = if ('${{ github.event_name }}' -eq 'push') { '${{ github.ref_name }}'.TrimStart('v') } else { '${{ inputs.version }}' }
+          "value=$v" >> $env:GITHUB_OUTPUT
+
+      - name: Test
+        run: dotnet test tests/Tottepeta.Core.Tests -c Release
+
+      - name: Fetch bundled ffmpeg (pinned)
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $deps = Get-Content build/ffmpeg/deps.json | ConvertFrom-Json
+          if (-not $deps.tag) { throw 'build/ffmpeg/deps.json の tag が空です。先に ffmpeg-deps ワークフローを実行してください' }
+          New-Item -ItemType Directory -Force deps | Out-Null
+          gh release download $deps.tag --dir deps --pattern 'ffmpeg-*'
+          foreach ($p in $deps.sha256.PSObject.Properties) {
+            $actual = (Get-FileHash (Join-Path deps $p.Name) -Algorithm SHA256).Hash.ToLowerInvariant()
+            if ($actual -ne $p.Value.ToLowerInvariant()) { throw "SHA256 が一致しません: $($p.Name)" }
+          }
+
+      - name: Install Inno Setup
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) { choco install innosetup -y --no-progress }
+
+      - name: Publish once, package three variants
+        shell: pwsh
+        run: |
+          $v = '${{ steps.version.outputs.value }}'
+          $publish = "artifacts/publish"
+          dotnet publish src/Tottepeta.App -c Release -r win-x64 --self-contained `
+            -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=none -p:Version=$v -o $publish
+          if ($LASTEXITCODE -ne 0) { throw 'publish failed' }
+          ./build/package.ps1 -Version $v -Variant none -PublishDir $publish -Installer
+          ./build/package.ps1 -Version $v -Variant lgpl -PublishDir $publish -FfmpegZip deps/ffmpeg-lgpl-win64.zip -Installer
+          ./build/package.ps1 -Version $v -Variant gpl -PublishDir $publish -FfmpegZip deps/ffmpeg-gpl-win64.zip -Installer
+
+      - name: Collect release files
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force dist | Out-Null
+          Copy-Item artifacts/Tottepeta-*.zip, artifacts/Tottepeta-*.exe dist
+          # 同梱した ffmpeg のソース（GPL / LGPL のソース提供）。同梱版と同じリリースに置く。
+          Copy-Item deps/ffmpeg-lgpl-sources.tar, deps/ffmpeg-gpl-sources.tar dist
+          Push-Location dist
+          Get-ChildItem -File | ForEach-Object { "{0}  {1}" -f (Get-FileHash $_ -Algorithm SHA256).Hash.ToLowerInvariant(), $_.Name } | Set-Content SHA256SUMS.txt
+          Pop-Location
+          Get-ChildItem dist | Format-Table Name, Length
+
+      - name: Create draft release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $v = '${{ steps.version.outputs.value }}'
+          $notes = @"
+          ## ダウンロード
+
+          | | ポータブル版 | インストーラー版 |
+          |---|---|---|
+          | **おすすめ**（ffmpeg 同梱・最も高画質、GPL） | Tottepeta-$v-portable-gpl.zip | Tottepeta-$v-setup-gpl.exe |
+          | ffmpeg 同梱（LGPL。GPU / Windows 標準のエンコーダで書き出し） | Tottepeta-$v-portable-lgpl.zip | Tottepeta-$v-setup-lgpl.exe |
+          | ffmpeg なし（自分で入れた ffmpeg を使う。例：winget install Gyan.FFmpeg） | Tottepeta-$v-portable.zip | Tottepeta-$v-setup.exe |
+
+          どの版も管理者権限は要りません。同梱の有無に関わらず、使える ffmpeg を確かめて書き出し方を決めます（足りないときだけ画面で知らせます）。
+          同梱した ffmpeg のソースは ffmpeg-gpl-sources.tar / ffmpeg-lgpl-sources.tar にあります。
+          "@
+          gh release create "v$v" dist/* --draft --title "Tottepeta $v" --notes $notes

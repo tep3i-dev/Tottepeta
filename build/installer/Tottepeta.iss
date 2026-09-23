@@ -1,0 +1,57 @@
+; Tottepeta のインストーラー（Inno Setup 6）。build/package.ps1 -Installer から呼ぶ。
+; 管理者権限を要求せず（仕様§7）、ユーザーのフォルダ（%LOCALAPPDATA%\Programs\Tottepeta）に入れる。
+; ffmpeg の同梱の有無（なし / LGPL / GPL）は StageDir の中身で決まり、スクリプトは共通。
+
+#ifndef AppVersion
+  #define AppVersion "0.1.0"
+#endif
+#ifndef StageDir
+  #error StageDir を /DStageDir=... で指定してください
+#endif
+#ifndef OutputDir
+  #define OutputDir "."
+#endif
+#ifndef OutputName
+  #define OutputName "Tottepeta-" + AppVersion + "-setup"
+#endif
+
+[Setup]
+; 同梱の違う版を入れ直しても同じアプリとして上書きする。
+AppId={{6B7E3A2C-4F1D-4C8E-9A57-2E0F5D3B8C41}
+AppName=Tottepeta
+AppVersion={#AppVersion}
+AppVerName=Tottepeta {#AppVersion}
+PrivilegesRequired=lowest
+DefaultDirName={autopf}\Tottepeta
+DisableProgramGroupPage=yes
+ArchitecturesAllowed=x64compatible
+ArchitecturesInstallIn64BitMode=x64compatible
+OutputDir={#OutputDir}
+OutputBaseFilename={#OutputName}
+Compression=lzma2/max
+SolidCompression=yes
+WizardStyle=modern
+UninstallDisplayIcon={app}\Tottepeta.exe
+UninstallDisplayName=Tottepeta
+; アプリが動いていたら閉じてから上書きする。
+CloseApplications=yes
+
+[Languages]
+Name: "japanese"; MessagesFile: "compiler:Languages\Japanese.isl"
+
+[Tasks]
+Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
+
+[InstallDelete]
+; 同梱の違う版からの入れ直しで、古い ffmpeg が残らないようにする（none 版に入れ直したら PATH の ffmpeg を使う）。
+Type: filesandordirs; Name: "{app}\ffmpeg"
+
+[Files]
+Source: "{#StageDir}\*"; DestDir: "{app}"; Flags: recursesubdirs ignoreversion
+
+[Icons]
+Name: "{autoprograms}\Tottepeta"; Filename: "{app}\Tottepeta.exe"
+Name: "{autodesktop}\Tottepeta"; Filename: "{app}\Tottepeta.exe"; Tasks: desktopicon
+
+[Run]
+Filename: "{app}\Tottepeta.exe"; Description: "{cm:LaunchProgram,Tottepeta}"; Flags: nowait postinstall skipifsilent
