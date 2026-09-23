@@ -18,7 +18,7 @@
 
 ## ビルドと実行
 
-.NET 8 SDK が必要です（`global.json` で 8.0.4xx に固定）。
+.NET 10 SDK が必要です（`global.json` で 10.0.4xx に固定）。
 
 ```powershell
 dotnet test tests/Tottepeta.Core.Tests
@@ -54,4 +54,4 @@ pwsh build/package.ps1 -Version 0.1.0 -Variant gpl -FfmpegZip <ffmpeg-gpl-win64.
 | Vortice.Direct3D11 / Vortice.MediaFoundation (MIT) | WGC のフレームを読み戻す D3D11 と、Stage1 収録の SinkWriter を C# から使うため。SharpDX は開発終了。素の COM interop で書くと数千行になる |
 | xUnit（テストのみ） | 単体テスト |
 
-WinRT（Windows.Graphics.Capture）は `net8.0-windows10.0.22621.0` TFM に含まれる C#/WinRT の投影を使い、追加パッケージはありません。
+WinRT（Windows.Graphics.Capture）は `net10.0-windows10.0.22621.0` TFM に含まれる C#/WinRT の投影を使い、追加パッケージはありません。
