@@ -1,0 +1,59 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "src", "src", "{FFD919B1-22BC-4CED-B935-3A5F93E23E4D}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Tottepeta.Core", "src\Tottepeta.Core\Tottepeta.Core.csproj", "{6B049BCA-6E34-4DD0-A895-BB347779BE31}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Tottepeta.Windows", "src\Tottepeta.Windows\Tottepeta.Windows.csproj", "{1163BA1B-DB55-45DA-B1AF-B6736622D7D1}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Tottepeta.App", "src\Tottepeta.App\Tottepeta.App.csproj", "{FEF9B923-B4DD-4758-A0CF-D5A93B4F607F}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "spikes", "spikes", "{619349E2-484E-430F-BED2-7AD5DAD4C945}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Tottepeta.Spike", "spikes\Tottepeta.Spike\Tottepeta.Spike.csproj", "{2C34E89A-09D7-44BF-B35B-99F418F8F40C}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tests", "tests", "{BB2E287F-350D-4672-B6A6-80201EF4CD41}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Tottepeta.Core.Tests", "tests\Tottepeta.Core.Tests\Tottepeta.Core.Tests.csproj", "{9D1CDB18-D709-47C1-9BCF-E55B32C0A984}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{6B049BCA-6E34-4DD0-A895-BB347779BE31}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{6B049BCA-6E34-4DD0-A895-BB347779BE31}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{6B049BCA-6E34-4DD0-A895-BB347779BE31}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{6B049BCA-6E34-4DD0-A895-BB347779BE31}.Release|Any CPU.Build.0 = Release|Any CPU
+		{1163BA1B-DB55-45DA-B1AF-B6736622D7D1}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{1163BA1B-DB55-45DA-B1AF-B6736622D7D1}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{1163BA1B-DB55-45DA-B1AF-B6736622D7D1}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{1163BA1B-DB55-45DA-B1AF-B6736622D7D1}.Release|Any CPU.Build.0 = Release|Any CPU
+		{FEF9B923-B4DD-4758-A0CF-D5A93B4F607F}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{FEF9B923-B4DD-4758-A0CF-D5A93B4F607F}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{FEF9B923-B4DD-4758-A0CF-D5A93B4F607F}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{FEF9B923-B4DD-4758-A0CF-D5A93B4F607F}.Release|Any CPU.Build.0 = Release|Any CPU
+		{2C34E89A-09D7-44BF-B35B-99F418F8F40C}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{2C34E89A-09D7-44BF-B35B-99F418F8F40C}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{2C34E89A-09D7-44BF-B35B-99F418F8F40C}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{2C34E89A-09D7-44BF-B35B-99F418F8F40C}.Release|Any CPU.Build.0 = Release|Any CPU
+		{9D1CDB18-D709-47C1-9BCF-E55B32C0A984}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{9D1CDB18-D709-47C1-9BCF-E55B32C0A984}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{9D1CDB18-D709-47C1-9BCF-E55B32C0A984}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{9D1CDB18-D709-47C1-9BCF-E55B32C0A984}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(NestedProjects) = preSolution
+		{6B049BCA-6E34-4DD0-A895-BB347779BE31} = {FFD919B1-22BC-4CED-B935-3A5F93E23E4D}
+		{1163BA1B-DB55-45DA-B1AF-B6736622D7D1} = {FFD919B1-22BC-4CED-B935-3A5F93E23E4D}
+		{FEF9B923-B4DD-4758-A0CF-D5A93B4F607F} = {FFD919B1-22BC-4CED-B935-3A5F93E23E4D}
+		{2C34E89A-09D7-44BF-B35B-99F418F8F40C} = {619349E2-484E-430F-BED2-7AD5DAD4C945}
+		{9D1CDB18-D709-47C1-9BCF-E55B32C0A984} = {BB2E287F-350D-4672-B6A6-80201EF4CD41}
+	EndGlobalSection
+EndGlobal

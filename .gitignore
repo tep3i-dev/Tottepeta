@@ -1,0 +1,8 @@
+bin/
+obj/
+.vs/
+*.user
+artifacts/
+tools/ffmpeg/*.exe
+tools/ffmpeg/*.dll
+TestResults/

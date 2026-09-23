@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- プラットフォーム非依存のドメインロジック。Windows API への参照を持たないこと（macOS版移植対象）。 -->
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Tottepeta.Core.Tests" />
+  </ItemGroup>
+
+</Project>
