@@ -63,6 +63,7 @@ public sealed class MfRecordingEncoder : IRecordingEncoder
         output.Set(MfGuids.MF_MT_FRAME_RATE, MfGuids.Pack((uint)f.Fps, 1));
         output.Set(MfGuids.MF_MT_PIXEL_ASPECT_RATIO, MfGuids.Pack(1, 1));
         output.Set(MfGuids.MF_MT_MPEG2_PROFILE, MfGuids.eAVEncH264VProfile_High);
+        SetColorTags(output, h);
         int stream = writer.AddStream(output);
 
         using var input = MediaFactory.MFCreateMediaType();
@@ -74,6 +75,7 @@ public sealed class MfRecordingEncoder : IRecordingEncoder
         input.Set(MfGuids.MF_MT_PIXEL_ASPECT_RATIO, MfGuids.Pack(1, 1));
         // RGB32 の既定はボトムアップ。正のストライドでトップダウンであることを明示する。
         input.Set(MfGuids.MF_MT_DEFAULT_STRIDE, w * 4);
+        input.Set(MfGuids.MF_MT_VIDEO_NOMINAL_RANGE, MfGuids.MFNominalRange_0_255);
 
         using var encoderParams = MediaFactory.MFCreateAttributes(1);
         encoderParams.Set(MfGuids.CODECAPI_AVEncCommonRateControlMode, MfGuids.eAVEncCommonRateControlMode_UnconstrainedVBR);
@@ -87,6 +89,19 @@ public sealed class MfRecordingEncoder : IRecordingEncoder
             writer.SetInputMediaType(stream, input, null);
         }
         return stream;
+    }
+
+    /// <summary>
+    /// RGB → YUV の変換式をファイルに記録させる（記録しないと再生側の推測に任され、色がずれることがある）。
+    /// SinkWriter の色変換は指定に関わらず高さで変換式を選ぶため（<see cref="RecordingColor"/>）、それに合わせて書く。
+    /// 書き出し（ffmpeg）はこの記録を読んで BT.709 に揃える。
+    /// </summary>
+    private static void SetColorTags(IMFMediaType type, uint height)
+    {
+        type.Set(MfGuids.MF_MT_YUV_MATRIX, RecordingColor.UsesBt601((int)height) ? MfGuids.MFVideoTransferMatrix_BT601 : MfGuids.MFVideoTransferMatrix_BT709);
+        type.Set(MfGuids.MF_MT_VIDEO_PRIMARIES, MfGuids.MFVideoPrimaries_BT709);
+        type.Set(MfGuids.MF_MT_TRANSFER_FUNCTION, MfGuids.MFVideoTransFunc_709);
+        type.Set(MfGuids.MF_MT_VIDEO_NOMINAL_RANGE, MfGuids.MFNominalRange_16_235);
     }
 
     public unsafe void WriteVideoFrame(ReadOnlySpan<byte> bgra, int stride, TimeSpan timestamp, TimeSpan duration)

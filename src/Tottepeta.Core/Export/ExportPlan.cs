@@ -1,29 +1,38 @@
+using Tottepeta.Core.Capture;
+
 namespace Tottepeta.Core.Export;
 
 public enum ExportEncodeMode
 {
-    /// <summary>目標サイズから逆算した2パスVBR。</summary>
-    TwoPassVbr,
-
-    /// <summary>CRF 指定の1パス（サイズ上限なし）。</summary>
+    /// <summary>画質（CRF）を指定した1パス。静止の多い画面では、上限よりずっと小さく収まる。</summary>
     Crf,
+
+    /// <summary>上限から逆算した平均ビットレートの2パス。画質基準では上限を超える場合だけ使う。</summary>
+    TwoPassVbr,
 }
 
-/// <summary>ビットレート逆算の結果。ffmpeg に渡すパラメータと予想サイズ。</summary>
+/// <summary>書き出しの計画。ffmpeg に渡すパラメータと予想サイズ。</summary>
+/// <param name="VideoBitrateBps">2パスの映像ビットレート（上限から逆算）。<see cref="ExportEncodeMode.Crf"/> では 0。</param>
+/// <param name="EstimatedBytes">予想サイズ。まだ見積もれていない（解析中）なら null。</param>
+/// <param name="Fallback">画質基準で書き出して上限を超えたときに作り直す2パスの計画。上限が無い、または逆算できない場合は null。</param>
 public sealed record ExportPlan(
     ExportPreset Preset,
     ExportEncodeMode Mode,
     int Fps,
+    int Crf,
     long VideoBitrateBps,
-    int? Crf,
     long AudioBitrateBps,
+    PixelSize OutputSize,
     TimeSpan Duration,
-    long EstimatedBytes)
+    long? EstimatedBytes,
+    ExportPlan? Fallback = null)
 {
     public bool HasAudio => AudioBitrateBps > 0;
+
+    public long? MaxBytes => Preset.MaxBytes;
 }
 
-/// <summary>逆算結果。収まらない場合は <see cref="Plan"/> が null で、<see cref="ErrorMessage"/> を UI に表示する。</summary>
+/// <summary>計画の結果。収まらない場合は <see cref="Plan"/> が null で、<see cref="ErrorMessage"/> を UI に表示する。</summary>
 public sealed record ExportPlanResult(ExportPlan? Plan, string? ErrorMessage)
 {
     public bool Fits => Plan is not null;

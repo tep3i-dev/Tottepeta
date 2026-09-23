@@ -12,6 +12,18 @@ public sealed record AudioFormat(int SampleRate, int Channels)
 public sealed record RecordingFormat(int Width, int Height, int Fps);
 
 /// <summary>
+/// Stage1 の録画ファイルの RGB → YUV 変換式（リミテッドレンジ）。Windows の SinkWriter は指定に関わらず
+/// 高さ 576 以下で BT.601、それより大きいと BT.709 を使う（実測）ため、録画側・書き出し側ともこの規則に合わせる。
+/// </summary>
+public static class RecordingColor
+{
+    public static bool UsesBt601(int height) => height <= 576;
+
+    /// <summary>ffmpeg の scale フィルタの in_color_matrix に渡す名前。</summary>
+    public static string FfmpegMatrix(int height) => UsesBt601(height) ? "bt601" : "bt709";
+}
+
+/// <summary>
 /// Stage1：速度優先のリアルタイム収録エンコーダ（映像のみ）。容量は気にしない。
 /// </summary>
 public interface IRecordingEncoder : IDisposable

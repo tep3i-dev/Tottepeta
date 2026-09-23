@@ -1,12 +1,20 @@
 using System.Diagnostics;
+using Tottepeta.Core.Capture;
 using Tottepeta.Core.Cursor;
 using Tottepeta.Core.Export;
 
 namespace Tottepeta.Windows.Export;
 
-/// <summary>Stage2：同梱の ffmpeg を子プロセスとして起動して書き出す。</summary>
-public sealed class FfmpegExportTranscoder : IExportTranscoder
+/// <summary>
+/// Stage2：同梱の ffmpeg を子プロセスとして起動して書き出す。
+/// 上限のあるプリセットは、書き出した実際の容量を確かめ、超えていれば上限から逆算した2パスで作り直す
+/// （見積もりが外れても上限は必ず守る）。
+/// </summary>
+public sealed class FfmpegExportTranscoder : IExportTranscoder, IExportAnalyzer
 {
+    /// <summary>2パスでも上限を超えたときの作り直しで、ビットレートに掛ける余裕。</summary>
+    private const double RetryMargin = 0.97;
+
     private const int StderrTailLines = 40;
 
     private readonly string _ffmpegPath;
@@ -33,14 +41,31 @@ public sealed class FfmpegExportTranscoder : IExportTranscoder
             await File.WriteAllTextAsync(Path.Combine(_workDirectory, cursorFile), CursorLayer.SendCmdScript(request.Cursor, request.Trim), cancellationToken);
         }
 
-        var passes = FfmpegArguments.Build(request.SourcePath, request.AudioPaths, partial, request.Trim, request.Plan, passLog, "NUL", cursorFile);
         try
         {
-            for (int i = 0; i < passes.Count; i++)
+            var plan = request.Plan;
+            bool retriedTwoPass = false;
+            while (true)
             {
-                int passIndex = i;
-                await RunAsync(passes[i], request, t => progress?.Report(
-                    FfmpegProgressParser.OverallProgress(passIndex, passes.Count, t, request.Trim.Duration)), cancellationToken);
+                var passes = FfmpegArguments.Build(request.SourcePath, request.SourceSize, request.AudioPaths, partial, request.Trim, plan, passLog, "NUL", cursorFile, request.Crop);
+                for (int i = 0; i < passes.Count; i++)
+                {
+                    int passIndex = i;
+                    await RunAsync(passes[i], request, t => progress?.Report(
+                        FfmpegProgressParser.OverallProgress(passIndex, passes.Count, t, request.Trim.Duration)), cancellationToken);
+                }
+
+                long size = new FileInfo(partial).Length;
+                if (plan.MaxBytes is not { } max || size <= max) break;
+
+                // 上限を超えた：画質基準なら2パスへ、2パスでも超えたら実測に合わせて1度だけ絞り直す。
+                if (plan.Fallback is { } fallback) plan = fallback;
+                else if (plan.Mode == ExportEncodeMode.TwoPassVbr && !retriedTwoPass)
+                {
+                    plan = plan with { VideoBitrateBps = (long)(plan.VideoBitrateBps * (max / (double)size) * RetryMargin) };
+                    retriedTwoPass = true;
+                }
+                else throw new ExportFailedException(ExportPlanner.TooLongMessage);
             }
 
             File.Move(partial, request.OutputPath, overwrite: true);
@@ -54,13 +79,16 @@ public sealed class FfmpegExportTranscoder : IExportTranscoder
         }
     }
 
-    private async Task RunAsync(IReadOnlyList<string> args, ExportRequest request, Action<TimeSpan> onOutTime, CancellationToken ct)
+    private Task RunAsync(IReadOnlyList<string> args, ExportRequest request, Action<TimeSpan> onOutTime, CancellationToken ct) =>
+        RunAsync(args, request.Cursor is { } track ? stdin => FeedCursorSprites(stdin, track, request.Trim, ct) : null, onOutTime, ct);
+
+    private async Task RunAsync(IReadOnlyList<string> args, Action<Stream>? stdinFeed, Action<TimeSpan> onOutTime, CancellationToken ct)
     {
         var psi = new ProcessStartInfo(_ffmpegPath)
         {
             UseShellExecute = false,
             CreateNoWindow = true,
-            RedirectStandardInput = request.Cursor is not null,
+            RedirectStandardInput = stdinFeed is not null,
             RedirectStandardOutput = true,
             RedirectStandardError = true,
             WorkingDirectory = _workDirectory,
@@ -87,8 +115,8 @@ public sealed class FfmpegExportTranscoder : IExportTranscoder
         process.BeginErrorReadLine();
         process.BeginOutputReadLine();
 
-        Task feeding = request.Cursor is { } track
-            ? Task.Run(() => FeedCursorSprites(process.StandardInput.BaseStream, track, request.Trim, ct), CancellationToken.None)
+        Task feeding = stdinFeed is not null
+            ? Task.Run(() => stdinFeed(process.StandardInput.BaseStream), CancellationToken.None)
             : Task.CompletedTask;
 
         try
@@ -131,6 +159,23 @@ public sealed class FfmpegExportTranscoder : IExportTranscoder
         finally
         {
             try { stdin.Dispose(); } catch (IOException) { }
+        }
+    }
+
+    public async Task<ComplexityProfile> AnalyzeAsync(string sourcePath, PixelSize sourceSize, PixelRect? crop, PixelSize outputSize, TimeSpan duration,
+        IProgress<double>? progress, CancellationToken cancellationToken)
+    {
+        Directory.CreateDirectory(_workDirectory);
+        string stats = Path.Combine(_workDirectory, "analysis-" + Guid.NewGuid().ToString("N")[..8] + ".txt");
+        try
+        {
+            var args = FfmpegArguments.BuildAnalysis(sourcePath, sourceSize, crop, outputSize, stats, "NUL");
+            await RunAsync(args, stdinFeed: null, t => progress?.Report(Math.Clamp(t / duration, 0, 1)), cancellationToken);
+            return ComplexityProfile.Parse(await File.ReadAllLinesAsync(stats, cancellationToken), outputSize);
+        }
+        finally
+        {
+            TryDelete(stats);
         }
     }
 

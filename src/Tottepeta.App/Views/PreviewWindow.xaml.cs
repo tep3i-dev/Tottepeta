@@ -26,6 +26,14 @@ public partial class PreviewWindow : Window
     private readonly WriteableBitmap _spriteBitmap = new(CursorLayer.SpriteSize, CursorLayer.SpriteSize, 96, 96, PixelFormats.Bgra32, null);
     private readonly List<(MediaElement Player, RecordedAudioTrack Track)> _audioPlayers = [];
 
+    private readonly Dictionary<AudioSource, AudioEnvelope> _envelopes = [];
+    private readonly CancellationTokenSource _closing = new();
+    private readonly DispatcherTimer _analysisDelay;
+    private CancellationTokenSource? _analysisCts;
+
+    /// <summary>メーターに出す区間（再生位置の直前）。表示の更新間隔と揃える。</summary>
+    private static readonly TimeSpan MeterWindow = TimeSpan.FromMilliseconds(40);
+
     /// <summary>音声プレーヤーが映像からこれ以上ずれたら位置を合わせ直す。</summary>
     private static readonly TimeSpan AudioResyncThreshold = TimeSpan.FromMilliseconds(120);
     private CancellationTokenSource? _exportCts;
@@ -36,7 +44,7 @@ public partial class PreviewWindow : Window
     {
         _services = services;
         _recording = recording;
-        _vm = new PreviewViewModel(services.BitrateCalculator, recording, services.Settings);
+        _vm = new PreviewViewModel(services.ExportPlanner, recording, services.Settings);
         InitializeComponent();
         DataContext = _vm;
         CursorImage.Source = _spriteBitmap;
@@ -44,12 +52,32 @@ public partial class PreviewWindow : Window
         {
             if (e.PropertyName == nameof(PreviewViewModel.IncludeCursor)) UpdateCursorOverlay();
             if (e.PropertyName is nameof(PreviewViewModel.IncludeMicrophone) or nameof(PreviewViewModel.IncludeSystemAudio)) UpdateMute();
+            if (e.PropertyName == nameof(PreviewViewModel.CropEnabled))
+            {
+                CropFrame.Visibility = _vm.CropEnabled ? Visibility.Visible : Visibility.Collapsed;
+                ScheduleAnalysis();
+            }
         };
+        CropFrame.VideoSize = recording.VideoSize;
+        CropFrame.CropChanged += (_, _) =>
+        {
+            _vm.CropRect = CropFrame.Crop;
+            ScheduleAnalysis();
+        };
+        // 枠を動かしている間は解析をやり直さず、止まってから少し待って始める。
+        _analysisDelay = new DispatcherTimer(TimeSpan.FromMilliseconds(600), DispatcherPriority.Background, (_, _) =>
+        {
+            _analysisDelay!.Stop();
+            _ = AnalyzeAsync();
+        }, Dispatcher);
+        _analysisDelay.Stop();
+        // 切り抜き枠の上でも、ドラッグしないクリックはこれまでどおり再生・一時停止にする。
+        CropFrame.Clicked += (_, _) => TogglePlay();
         CursorCanvas.SizeChanged += (_, _) => UpdateCursorOverlay();
 
         // 録っていない入力はスイッチを出さない。
-        MicToggle.Visibility = _vm.HasMicrophone ? Visibility.Visible : Visibility.Collapsed;
-        SystemAudioToggle.Visibility = _vm.HasSystemAudio ? Visibility.Visible : Visibility.Collapsed;
+        MicGroup.Visibility = _vm.HasMicrophone ? Visibility.Visible : Visibility.Collapsed;
+        SystemAudioGroup.Visibility = _vm.HasSystemAudio ? Visibility.Visible : Visibility.Collapsed;
         if (recording.Track(AudioSource.Microphone) is { } mic) _audioPlayers.Add((MicPlayer, mic));
         if (recording.Track(AudioSource.SystemAudio) is { } system) _audioPlayers.Add((SystemPlayer, system));
         UpdateMute();
@@ -76,6 +104,8 @@ public partial class PreviewWindow : Window
                 player.Play();
                 player.Pause();
             }
+            _ = LoadEnvelopesAsync();
+            _ = AnalyzeAsync();
             _tick.Start();
         };
         KeyDown += (_, e) => { if (e.Key == Key.Space) { TogglePlay(); e.Handled = true; } };
@@ -98,6 +128,7 @@ public partial class PreviewWindow : Window
     private void OnTick()
     {
         UpdateCursorOverlay();
+        UpdateMeters();
         if (!_playing) return;
         var pos = Player.Position;
         if (pos >= _vm.Trim.End)
@@ -119,6 +150,76 @@ public partial class PreviewWindow : Window
     {
         MicPlayer.IsMuted = !_vm.IncludeMicrophone;
         SystemPlayer.IsMuted = !_vm.IncludeSystemAudio;
+        // 含めない入力のメーターは薄くする（音が入っているかは確かめられるよう、振れはそのまま）。
+        MicLevel.Opacity = _vm.IncludeMicrophone ? 1 : 0.4;
+        SystemLevel.Opacity = _vm.IncludeSystemAudio ? 1 : 0.4;
+    }
+
+    private void ScheduleAnalysis()
+    {
+        _analysisDelay.Stop();
+        _analysisDelay.Start();
+    }
+
+    /// <summary>
+    /// 予想サイズのための解析エンコード（録画全体、書き出しと同じ切り抜き・大きさ）。切り抜きが変わったらやり直す。
+    /// やり直している間は前回の結果を画素数で換算した概算を出しておく。
+    /// </summary>
+    private async Task AnalyzeAsync()
+    {
+        _analysisCts?.Cancel();
+        if (_exportCts is not null || _services.CreateTranscoder() is not { } analyzer) return;
+        var cts = CancellationTokenSource.CreateLinkedTokenSource(_closing.Token);
+        _analysisCts = cts;
+        var crop = _vm.Crop;
+        var size = _vm.AnalysisSize;
+        try
+        {
+            var profile = await analyzer.AnalyzeAsync(_recording.TempFilePath, _recording.VideoSize, crop, size, _recording.Duration, null, cts.Token);
+            if (!cts.IsCancellationRequested) _vm.Profile = profile;
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception ex)
+        {
+            // 見積もれなくても書き出しはできる（予想サイズが「見積もり中」のまま）。
+            System.Diagnostics.Debug.WriteLine(ex);
+        }
+        finally
+        {
+            if (_analysisCts == cts) _analysisCts = null;
+            cts.Dispose();
+        }
+    }
+
+    /// <summary>メーター用に、録音した WAV の音量の推移を先に読んでおく。長い録画でも UI を止めない。</summary>
+    private async Task LoadEnvelopesAsync()
+    {
+        foreach (var track in _recording.AudioTracks)
+        {
+            try
+            {
+                var envelope = await Task.Run(() => AudioEnvelope.Read(track.Path, _closing.Token));
+                _envelopes[track.Source] = envelope;
+            }
+            catch (Exception ex) when (ex is IOException or InvalidDataException or OperationCanceledException)
+            {
+                // 読めなくてもメーターが出ないだけ。
+                System.Diagnostics.Debug.WriteLine(ex);
+            }
+        }
+    }
+
+    /// <summary>再生中は再生位置の直前の音量を、止まっているときは0へ戻す。</summary>
+    private void UpdateMeters()
+    {
+        var pos = Player.Position;
+        foreach (var (source, bar) in new[] { (AudioSource.Microphone, MicLevel), (AudioSource.SystemAudio, SystemLevel) })
+        {
+            double peak = _playing && _envelopes.TryGetValue(source, out var env)
+                ? env.PeakBetween(pos - MeterWindow, pos)
+                : 0;
+            bar.Update(peak, MeterWindow);
+        }
     }
 
     private void OnTogglePlay(object sender, MouseButtonEventArgs e) => TogglePlay();
@@ -211,6 +312,9 @@ public partial class PreviewWindow : Window
             return;
         }
 
+        // 書き出しと解析を同時に走らせると両方遅くなるので、解析は止める。
+        _analysisDelay.Stop();
+        _analysisCts?.Cancel();
         _exportCts = new CancellationTokenSource();
         ExportTitle.Text = $"「{_vm.Selected.Name}」で書き出し中…";
         ExportProgress.Value = 0;
@@ -218,6 +322,8 @@ public partial class PreviewWindow : Window
         ExportingPanel.Visibility = Visibility.Visible;
         var progress = new Progress<double>(p =>
         {
+            // 画質基準で上限を超え、2パスで作り直し始めると進捗が戻る。
+            if (p + 0.2 < ExportProgress.Value) ExportTitle.Text = "容量の上限に収まるよう調整しています…";
             ExportProgress.Value = p;
             ExportPercent.Text = $"{(int)(p * 100)}%";
         });
@@ -225,7 +331,7 @@ public partial class PreviewWindow : Window
         try
         {
             var cursor = _vm.IncludeCursor ? _recording.Cursor : null;
-            var request = new ExportRequest(_recording.TempFilePath, _vm.SelectedAudioPaths, output, _vm.Trim, plan, cursor);
+            var request = new ExportRequest(_recording.TempFilePath, _recording.VideoSize, _vm.SelectedAudioPaths, output, _vm.Trim, plan, cursor, _vm.Crop);
             await transcoder.ExportAsync(request, progress, _exportCts.Token);
             _exported = true;
             // 書き出し中の印を外してから閉じる（残っていると OnClosing が「書き出し中に閉じた」とみなして閉じるのを止める）。
@@ -237,6 +343,12 @@ public partial class PreviewWindow : Window
         catch (OperationCanceledException)
         {
             ExportingPanel.Visibility = Visibility.Collapsed;
+        }
+        catch (ExportFailedException ex) when (ex.Message == ExportPlanner.TooLongMessage)
+        {
+            // 画質基準でも2パスでも上限に収まらなかった。
+            ExportingPanel.Visibility = Visibility.Collapsed;
+            AppController.ShowError(ex.Message);
         }
         catch (Exception ex)
         {
@@ -272,6 +384,8 @@ public partial class PreviewWindow : Window
 
     protected override void OnClosed(EventArgs e)
     {
+        _closing.Cancel();
+        _analysisDelay.Stop();
         _tick.Stop();
         _vm.Dispose();
         Player.Close();
