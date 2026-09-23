@@ -8,12 +8,11 @@ public sealed record AudioFormat(int SampleRate, int Channels)
     public int BytesPerSecond => SampleRate * BlockAlign;
 }
 
-/// <summary>Stage1 収録フォーマット。解像度は等倍、fps は固定。</summary>
-public sealed record RecordingFormat(int Width, int Height, int Fps, AudioFormat? Audio);
+/// <summary>Stage1 収録フォーマット。解像度は等倍、fps は固定。音声は映像とは別ファイルに録る。</summary>
+public sealed record RecordingFormat(int Width, int Height, int Fps);
 
 /// <summary>
-/// Stage1：速度優先のリアルタイム収録エンコーダ。容量は気にしない。
-/// 呼び出しはすべて単一スレッドから行われる前提ではない（音声と映像は別スレッド）。実装はスレッドセーフであること。
+/// Stage1：速度優先のリアルタイム収録エンコーダ（映像のみ）。容量は気にしない。
 /// </summary>
 public interface IRecordingEncoder : IDisposable
 {
@@ -22,14 +21,11 @@ public interface IRecordingEncoder : IDisposable
     /// <summary>BGRA トップダウンのフレームを書き込む。</summary>
     void WriteVideoFrame(ReadOnlySpan<byte> bgra, int stride, TimeSpan timestamp, TimeSpan duration);
 
-    /// <summary>PCM を書き込む。<see cref="RecordingFormat.Audio"/> が null のときは呼ばれない。</summary>
-    void WriteAudio(ReadOnlySpan<byte> pcm, TimeSpan timestamp);
-
     /// <summary>ファイルを確定して閉じる。</summary>
     void Close();
 }
 
-/// <summary>マイク入力（既定デバイスのみ）。</summary>
+/// <summary>音声入力（マイク・PC の音）。PCM 16bit を <see cref="Format"/> で通知する。</summary>
 public interface IAudioCapturer : IDisposable
 {
     AudioFormat Format { get; }
@@ -40,3 +36,6 @@ public interface IAudioCapturer : IDisposable
 }
 
 public delegate void AudioDataHandler(ReadOnlySpan<byte> pcm);
+
+/// <summary>録音する入力1つ。</summary>
+public sealed record AudioInput(AudioSource Source, IAudioCapturer Capturer);

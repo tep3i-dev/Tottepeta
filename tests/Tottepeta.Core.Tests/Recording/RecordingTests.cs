@@ -94,7 +94,6 @@ public class RecordingPipelineTests
         public bool Closed;
         public void Open(string outputPath, RecordingFormat format) => Format = format;
         public void WriteVideoFrame(ReadOnlySpan<byte> bgra, int stride, TimeSpan ts, TimeSpan dur) { lock (Frames) Frames.Add((ts, dur, bgra[0])); }
-        public void WriteAudio(ReadOnlySpan<byte> pcm, TimeSpan timestamp) { }
         public void Close() => Closed = true;
         public void Dispose() { }
     }
@@ -153,44 +152,60 @@ public class RecordingPipelineTests
         public void Dispose() { }
     }
 
-    private sealed class AudioRecorder : IRecordingEncoder
-    {
-        public readonly List<(TimeSpan Ts, int Length, bool Silent)> Chunks = [];
-        public void Open(string outputPath, RecordingFormat format) { }
-        public void WriteVideoFrame(ReadOnlySpan<byte> bgra, int stride, TimeSpan ts, TimeSpan dur) { }
-        public void WriteAudio(ReadOnlySpan<byte> pcm, TimeSpan ts) => Chunks.Add((ts, pcm.Length, !pcm.ContainsAnyExcept((byte)0)));
-        public void Close() { }
-        public void Dispose() { }
-    }
-
     [Fact]
     public void LateMicrophone_IsPaddedWithSilence_SoAudioStaysOnVideoClock()
     {
-        var now = TimeSpan.Zero;
-        var capturer = new FakeCapturer();
-        var audio = new FakeAudio();
-        var encoder = new AudioRecorder();
-        using var pipeline = new RecordingPipeline(capturer, encoder, audio: audio, clock: new RecordingClock(() => now));
-        pipeline.Start(new CaptureTarget.Monitor(1, new PixelRect(0, 0, 33, 21), "m"), "out.mp4");
-        capturer.Emit(1);
+        string dir = Path.Combine(Path.GetTempPath(), "Tottepeta.Tests." + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var now = TimeSpan.Zero;
+            var capturer = new FakeCapturer();
+            var mic = new FakeAudio();
+            var encoder = new FakeEncoder();
+            var result = RecordWith(capturer, encoder, mic, Path.Combine(dir, "rec.mp4"), () => now, handler =>
+            {
+                capturer.Emit(1);
 
-        // マイクの最初のデータが録画開始 1.1 秒後に 0.1 秒分届く。
-        now = TimeSpan.FromSeconds(1.1);
-        var chunk = new byte[audio.Format.BytesPerSecond / 10];
-        Array.Fill(chunk, (byte)5);
-        audio.Handler!(chunk);
+                // マイクの最初のデータが録画開始 1.1 秒後に 0.1 秒分届く → 1.0 秒分の無音の後に置かれる。
+                now = TimeSpan.FromSeconds(1.1);
+                var chunk = new byte[mic.Format.BytesPerSecond / 10];
+                Array.Fill(chunk, (byte)5);
+                handler(chunk);
 
-        var silence = encoder.Chunks.Where(c => c.Silent).Sum(c => c.Length);
-        Assert.Equal(audio.Format.BytesPerSecond, silence);                  // 1.0 秒分の無音
-        Assert.Equal(TimeSpan.FromSeconds(1), encoder.Chunks[^1].Ts);       // 実データは t=1.0 から
-        Assert.False(encoder.Chunks[^1].Silent);
+                // 間隔どおりに届いた次のデータには無音を挟まない。
+                now = TimeSpan.FromSeconds(1.2);
+                handler(chunk);
 
-        // 間隔どおりに届いた次のデータには無音を挟まない。
-        now = TimeSpan.FromSeconds(1.2);
-        audio.Handler!(chunk);
-        Assert.Equal(TimeSpan.FromSeconds(1.1), encoder.Chunks[^1].Ts);
-        Assert.Equal(audio.Format.BytesPerSecond, encoder.Chunks.Where(c => c.Silent).Sum(c => c.Length));
-        pipeline.Stop();
+                // 映像はここまで進んだが、音声は途切れた → 末尾は映像の長さまで無音で埋める。
+                now = TimeSpan.FromSeconds(2);
+                SpinUntil(() => encoder.Frames.Count > 0 && encoder.Frames[^1].Ts + encoder.Frames[^1].Dur >= TimeSpan.FromSeconds(2));
+            });
+
+            var track = Assert.Single(result.AudioTracks);
+            Assert.Equal(AudioSource.Microphone, track.Source);
+            Assert.Equal(Path.Combine(dir, "rec.mic.wav"), track.Path);
+
+            var pcm = File.ReadAllBytes(track.Path).AsSpan(44);
+            int bps = mic.Format.BytesPerSecond;
+            Assert.False(pcm[..bps].ContainsAnyExcept((byte)0));                // 0.0〜1.0 秒：無音
+            Assert.False(pcm.Slice(bps, bps / 5).ContainsAnyExcept((byte)5));   // 1.0〜1.2 秒：実データ
+            var tail = pcm[(bps + bps / 5)..];
+            Assert.False(tail.ContainsAnyExcept((byte)0));                       // 残りは無音
+            Assert.Equal(result.Duration.TotalSeconds, pcm.Length / (double)bps, precision: 3);
+        }
+        finally
+        {
+            if (Directory.Exists(dir)) Directory.Delete(dir, recursive: true);
+        }
+    }
+
+    private static RecordingResult RecordWith(
+        FakeCapturer capturer, FakeEncoder encoder, FakeAudio mic, string output, Func<TimeSpan> now, Action<AudioDataHandler> during)
+    {
+        using var pipeline = new RecordingPipeline(capturer, encoder, audio: [new AudioInput(AudioSource.Microphone, mic)], clock: new RecordingClock(now));
+        pipeline.Start(new CaptureTarget.Monitor(1, new PixelRect(0, 0, 33, 21), "m"), output);
+        during(mic.Handler!);
+        return pipeline.Stop();
     }
 
     private static void SpinUntil(Func<bool> condition)

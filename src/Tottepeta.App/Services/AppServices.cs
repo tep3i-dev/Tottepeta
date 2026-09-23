@@ -1,4 +1,5 @@
 using System.IO;
+using Tottepeta.Core.Capture;
 using Tottepeta.Core.Export;
 using Tottepeta.Core.Platform;
 using Tottepeta.Core.Recording;
@@ -31,10 +32,24 @@ public sealed class AppServices
     public IBitrateCalculator BitrateCalculator { get; } = new BitrateCalculator();
     public IClipboardFileWriter Clipboard { get; } = new ClipboardFileWriter();
 
-    public RecordingPipeline CreateRecordingPipeline(bool microphone)
+    public RecordingSession CreateRecordingSession(CaptureTarget target)
     {
-        IAudioCapturer? audio = microphone && MfMicrophoneCapturer.IsDeviceAvailable() ? new MfMicrophoneCapturer() : null;
-        return new RecordingPipeline(new WgcScreenCapturer(), new MfRecordingEncoder(), new PollingCursorStateSource(), audio);
+        var audio = new List<AudioInput>();
+        AudioLevelMeter? micMeter = null, systemMeter = null;
+        if (Settings.MicrophoneEnabled && MfMicrophoneCapturer.IsDeviceAvailable())
+        {
+            micMeter = new AudioLevelMeter();
+            audio.Add(new AudioInput(AudioSource.Microphone, new MeteredAudioCapturer(new MfMicrophoneCapturer(), micMeter)));
+        }
+        if (Settings.SystemAudioEnabled)
+        {
+            systemMeter = new AudioLevelMeter();
+            var loopback = target is CaptureTarget.Window w ? WasapiLoopbackCapturer.ForWindow(w.Handle) : new WasapiLoopbackCapturer();
+            audio.Add(new AudioInput(AudioSource.SystemAudio, new MeteredAudioCapturer(loopback, systemMeter)));
+        }
+
+        var pipeline = new RecordingPipeline(new WgcScreenCapturer(), new MfRecordingEncoder(), new PollingCursorStateSource(), audio);
+        return new RecordingSession(pipeline, micMeter, systemMeter);
     }
 
     /// <summary>ffmpeg が見つからなければ null。</summary>
@@ -44,3 +59,6 @@ public sealed class AppServices
         return ffmpeg is null ? null : new FfmpegExportTranscoder(ffmpeg, Path.Combine(TempStore.RootDirectory, "work"));
     }
 }
+
+/// <summary>録画1回分。メーターは録音しない入力では null。</summary>
+public sealed record RecordingSession(RecordingPipeline Pipeline, AudioLevelMeter? Microphone, AudioLevelMeter? SystemAudio);

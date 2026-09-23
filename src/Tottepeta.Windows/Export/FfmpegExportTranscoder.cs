@@ -33,7 +33,7 @@ public sealed class FfmpegExportTranscoder : IExportTranscoder
             await File.WriteAllTextAsync(Path.Combine(_workDirectory, cursorFile), CursorLayer.SendCmdScript(request.Cursor, request.Trim), cancellationToken);
         }
 
-        var passes = FfmpegArguments.Build(request.SourcePath, partial, request.Trim, request.Plan, passLog, "NUL", cursorFile);
+        var passes = FfmpegArguments.Build(request.SourcePath, request.AudioPaths, partial, request.Trim, request.Plan, passLog, "NUL", cursorFile);
         try
         {
             for (int i = 0; i < passes.Count; i++)

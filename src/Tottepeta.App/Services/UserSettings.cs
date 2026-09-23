@@ -17,6 +17,12 @@ public sealed class UserSettings : INotifyPropertyChanged
     public bool MicrophoneEnabled { get; set; }
 
     /// <summary>
+    /// PC の音も録るか。ウィンドウ録画ではそのアプリの音だけ、範囲・全画面では PC 全体の音になる。
+    /// マイクとあわせ、録ったものを書き出しに含めるかはトリム画面で録画ごとに選ぶ（ここには残さない）。
+    /// </summary>
+    public bool SystemAudioEnabled { get; set; }
+
+    /// <summary>
     /// マウスカーソル（強調表示を含む）を書き出しに含めるか。録画前の選択画面とトリム画面の両方で切り替えられ、
     /// どの画面のスイッチもこの値を共有する。
     /// </summary>

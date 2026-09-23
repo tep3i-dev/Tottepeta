@@ -54,6 +54,8 @@ public sealed class PreviewViewModel : INotifyPropertyChanged, IDisposable
     private readonly RecordingResult _recording;
     private readonly UserSettings _settings;
     private TrimRange _trim;
+    private bool _includeMicrophone = true;
+    private bool _includeSystemAudio = true;
 
     public PreviewViewModel(IBitrateCalculator calculator, RecordingResult recording, UserSettings settings)
     {
@@ -95,6 +97,39 @@ public sealed class PreviewViewModel : INotifyPropertyChanged, IDisposable
         set => _settings.IncludeCursor = value;
     }
 
+    public bool HasMicrophone => _recording.Track(AudioSource.Microphone) is not null;
+    public bool HasSystemAudio => _recording.Track(AudioSource.SystemAudio) is not null;
+
+    /// <summary>録ったマイクの音を書き出しに含めるか。録画ごとの選択で、次回へは引き継がない。</summary>
+    public bool IncludeMicrophone
+    {
+        get => HasMicrophone && _includeMicrophone;
+        set => SetAudio(ref _includeMicrophone, value);
+    }
+
+    /// <summary>録った PC の音を書き出しに含めるか。</summary>
+    public bool IncludeSystemAudio
+    {
+        get => HasSystemAudio && _includeSystemAudio;
+        set => SetAudio(ref _includeSystemAudio, value);
+    }
+
+    /// <summary>書き出しに含める音声ファイル。</summary>
+    public IReadOnlyList<string> SelectedAudioPaths =>
+        _recording.AudioTracks
+            .Where(t => t.Source == AudioSource.Microphone ? IncludeMicrophone : IncludeSystemAudio)
+            .Select(t => t.Path)
+            .ToList();
+
+    private void SetAudio(ref bool field, bool value, [CallerMemberName] string? name = null)
+    {
+        if (field == value) return;
+        field = value;
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
+        // 音声の有無で音声ビットレート分の容量が変わる。
+        Recalculate();
+    }
+
     private void OnSettingsChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName == nameof(UserSettings.IncludeCursor))
@@ -118,7 +153,7 @@ public sealed class PreviewViewModel : INotifyPropertyChanged, IDisposable
     private void Recalculate()
     {
         foreach (var p in Presets)
-            p.Update(_calculator.Calculate(p.Preset, _trim.Duration, _recording.HasAudio, _recording.VideoSize));
+            p.Update(_calculator.Calculate(p.Preset, _trim.Duration, SelectedAudioPaths.Count > 0, _recording.VideoSize));
         Notify();
     }
 
