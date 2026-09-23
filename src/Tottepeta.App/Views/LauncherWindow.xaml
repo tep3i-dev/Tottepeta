@@ -1,0 +1,42 @@
+<Window x:Class="Tottepeta.App.Views.LauncherWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Tottepeta" Style="{StaticResource AppWindow}"
+        Width="600" Height="330" ResizeMode="CanMinimize" WindowStartupLocation="CenterScreen">
+    <!-- 仕様§5.1：大きなボタン3つとマイクのトグル1つ。それ以外の UI 要素を置かない。 -->
+    <Grid Margin="24,24,24,18">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <UniformGrid Columns="3">
+            <Button Style="{StaticResource BigChoice}" Margin="0,0,8,0" Click="OnWindow" AutomationProperties.Name="ウィンドウ" ToolTip="ウィンドウを1つ選んで録画">
+                <StackPanel>
+                    <TextBlock Text="&#xE8A7;" FontFamily="{StaticResource IconFont}" FontSize="40" HorizontalAlignment="Center" />
+                    <TextBlock Text="ウィンドウ" FontSize="18" FontWeight="SemiBold" Margin="0,14,0,0" HorizontalAlignment="Center" />
+                </StackPanel>
+            </Button>
+            <Button Style="{StaticResource BigChoice}" Margin="4,0" Click="OnRegion" AutomationProperties.Name="範囲" ToolTip="ドラッグで範囲を選んで録画">
+                <StackPanel>
+                    <TextBlock Text="&#xE7A8;" FontFamily="{StaticResource IconFont}" FontSize="40" HorizontalAlignment="Center" />
+                    <TextBlock Text="範囲" FontSize="18" FontWeight="SemiBold" Margin="0,14,0,0" HorizontalAlignment="Center" />
+                </StackPanel>
+            </Button>
+            <Button Style="{StaticResource BigChoice}" Margin="8,0,0,0" Click="OnMonitor" AutomationProperties.Name="全画面" ToolTip="画面全体を録画">
+                <StackPanel>
+                    <TextBlock Text="&#xE7F4;" FontFamily="{StaticResource IconFont}" FontSize="40" HorizontalAlignment="Center" />
+                    <TextBlock Text="全画面" FontSize="18" FontWeight="SemiBold" Margin="0,14,0,0" HorizontalAlignment="Center" />
+                </StackPanel>
+            </Button>
+        </UniformGrid>
+
+        <CheckBox x:Name="MicToggle" Grid.Row="1" Margin="2,18,0,0" HorizontalAlignment="Left" VerticalContentAlignment="Center"
+                  FontSize="14" Cursor="Hand" AutomationProperties.Name="マイクの音声も録音する" Checked="OnMicChanged" Unchecked="OnMicChanged">
+            <StackPanel Orientation="Horizontal">
+                <TextBlock Text="&#xE720;" FontFamily="{StaticResource IconFont}" FontSize="15" VerticalAlignment="Center" Margin="4,0,6,0" />
+                <TextBlock Text="マイクの音声も録音する" VerticalAlignment="Center" />
+            </StackPanel>
+        </CheckBox>
+    </Grid>
+</Window>
