@@ -72,7 +72,11 @@ Compress-Archive -Path $stage -DestinationPath $zip
 
 if ($Installer) {
     $iscc = (Get-Command iscc.exe -ErrorAction SilentlyContinue)?.Source
-    if (-not $iscc) { $iscc = @("${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe", "$env:ProgramFiles\Inno Setup 6\ISCC.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1 }
+    if (-not $iscc) {
+        # winget のユーザー単位インストールは %LOCALAPPDATA%\Programs に入る。
+        $iscc = @("$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe", "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe", "$env:ProgramFiles\Inno Setup 6\ISCC.exe") |
+            Where-Object { Test-Path $_ } | Select-Object -First 1
+    }
     if (-not $iscc) { throw 'Inno Setup 6（ISCC.exe）が見つかりません' }
     $name = "Tottepeta-$Version-setup$suffix"
     & $iscc /Q "/DAppVersion=$Version" "/DStageDir=$stage" "/DOutputDir=$out" "/DOutputName=$name" (Join-Path $PSScriptRoot 'installer\Tottepeta.iss')
