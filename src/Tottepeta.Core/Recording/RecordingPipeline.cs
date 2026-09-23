@@ -151,13 +151,36 @@ public sealed class RecordingPipeline : IDisposable
     private void OnAudio(ReadOnlySpan<byte> pcm)
     {
         if (_state != RecordingState.Recording || !_clock.IsRunning || _audio is null) return;
+        var format = _audio.Format;
         lock (_audioGate)
         {
-            var ts = TimeSpan.FromSeconds(_audioBytes / (double)_audio.Format.BytesPerSecond);
-            _encoder.WriteAudio(pcm, ts);
+            // マイクは起動に1秒前後かかることがあり、途中で取りこぼすこともある。
+            // 音声トラックは常に t=0 から隙間なく並べ、映像クロックより遅れた分は無音で埋めて同期を保つ。
+            var chunk = BytesToTime(pcm.Length, format);
+            var gap = _clock.Elapsed - chunk - BytesToTime(_audioBytes, format);
+            if (gap > AudioGapTolerance)
+            {
+                long silence = (long)(gap.TotalSeconds * format.BytesPerSecond) / format.BlockAlign * format.BlockAlign;
+                var zeros = new byte[Math.Min(silence, format.BytesPerSecond)];
+                while (silence > 0)
+                {
+                    int n = (int)Math.Min(silence, zeros.Length);
+                    _encoder.WriteAudio(zeros.AsSpan(0, n), BytesToTime(_audioBytes, format));
+                    _audioBytes += n;
+                    silence -= n;
+                }
+            }
+
+            _encoder.WriteAudio(pcm, BytesToTime(_audioBytes, format));
             _audioBytes += pcm.Length;
         }
     }
+
+    /// <summary>この程度までの遅れはバッファリングの揺らぎとして無視する。</summary>
+    private static readonly TimeSpan AudioGapTolerance = TimeSpan.FromMilliseconds(60);
+
+    private static TimeSpan BytesToTime(long bytes, AudioFormat format) =>
+        TimeSpan.FromTicks(bytes * TimeSpan.TicksPerSecond / format.BytesPerSecond);
 
     private void PacerLoop()
     {
