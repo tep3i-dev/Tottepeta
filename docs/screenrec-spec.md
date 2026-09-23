@@ -50,7 +50,7 @@
 
 | 項目 | 選定 | 備考 |
 |---|---|---|
-| 言語 / ランタイム | C# / .NET 8 | |
+| 言語 / ランタイム | C# / .NET 10 (LTS) | .NET 8 は 2026-11-10 でサポート終了のため .NET 10 を採用（2028-11 まで）※2026-09-24 移行 |
 | UI | WPF | WinUI 3 より配布と単一exe化が容易。Electron は不可（配布サイズが原則1と矛盾） |
 | 画面キャプチャ | `Windows.Graphics.Capture` (Windows App SDK / CsWin32) | ウィンドウ・モニタ・領域を単一APIで扱える。Windows 10 1903以降 |
 | 収録エンコード | Media Foundation SinkWriter (H.264) | ハードウェアエンコーダ（NVENC/QSV/AMF）を自動利用。外部バイナリ不要でリアルタイム性が確実 |
