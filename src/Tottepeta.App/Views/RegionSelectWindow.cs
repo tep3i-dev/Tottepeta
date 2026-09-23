@@ -3,6 +3,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Shapes;
+using Tottepeta.App.Services;
 using Tottepeta.Core.Capture;
 using Tottepeta.Windows.Shell;
 
@@ -25,15 +26,17 @@ public sealed class RegionSelectWindow : Window
     private readonly Path _shade = new() { Fill = Dim, IsHitTestVisible = false };
     private readonly Rectangle _outline = new() { Stroke = Brushes.White, StrokeThickness = 1.5, StrokeDashArray = [4, 3], IsHitTestVisible = false, Visibility = Visibility.Collapsed };
     private readonly Border _sizeLabel;
+    private readonly Border _hint;
     private readonly TextBlock _sizeText = new() { Foreground = Brushes.White, FontSize = 13, FontFamily = new FontFamily("Consolas, Yu Gothic UI") };
     private Point? _anchorDip;
     private PixelPoint _anchor;
 
-    private RegionSelectWindow(CaptureTarget.Monitor monitor, Action<CaptureTarget.Region?> complete)
+    private RegionSelectWindow(CaptureTarget.Monitor monitor, UserSettings settings, Action<CaptureTarget.Region?> complete)
     {
         _monitor = monitor;
         _complete = complete;
 
+        Title = "録画する範囲を選択";
         WindowStyle = WindowStyle.None;
         AllowsTransparency = true;
         // 完全透明だとクリックが下のウィンドウへ抜けるため、ほぼ透明の背景を敷く。
@@ -55,7 +58,9 @@ public sealed class RegionSelectWindow : Window
             Visibility = Visibility.Collapsed,
         };
 
-        var hint = new Border
+        var toggle = OverlayHelpers.CreateCursorToggle(settings, onDark: true);
+        toggle.Margin = new Thickness(24, 0, 0, 0);
+        _hint = new Border
         {
             Background = new SolidColorBrush(Color.FromArgb(0xD0, 0x1D, 0x1D, 0x1F)),
             CornerRadius = new CornerRadius(8),
@@ -63,8 +68,16 @@ public sealed class RegionSelectWindow : Window
             HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Top,
             Margin = new Thickness(0, 40, 0, 0),
-            IsHitTestVisible = false,
-            Child = new TextBlock { Text = "ドラッグで録画する範囲を選択　・　Esc でキャンセル", Foreground = Brushes.White, FontSize = 15 },
+            Cursor = Cursors.Arrow,
+            Child = new StackPanel
+            {
+                Orientation = Orientation.Horizontal,
+                Children =
+                {
+                    new TextBlock { Text = "ドラッグで録画する範囲を選択　・　Esc でキャンセル", Foreground = Brushes.White, FontSize = 15, VerticalAlignment = VerticalAlignment.Center },
+                    toggle,
+                },
+            },
         };
 
         _canvas.Children.Add(_shade);
@@ -72,7 +85,7 @@ public sealed class RegionSelectWindow : Window
         _canvas.Children.Add(_sizeLabel);
         var root = new Grid();
         root.Children.Add(_canvas);
-        root.Children.Add(hint);
+        root.Children.Add(_hint);
         Content = root;
 
         SizeChanged += (_, _) => UpdateShade(null);
@@ -83,7 +96,7 @@ public sealed class RegionSelectWindow : Window
         KeyDown += (_, e) => { if (e.Key == Key.Escape) _complete(null); };
     }
 
-    public static Task<CaptureTarget.Region?> SelectAsync()
+    public static Task<CaptureTarget.Region?> SelectAsync(UserSettings settings)
     {
         var tcs = new TaskCompletionSource<CaptureTarget.Region?>();
         var windows = new List<RegionSelectWindow>();
@@ -95,7 +108,7 @@ public sealed class RegionSelectWindow : Window
         }
 
         foreach (var m in CaptureTargetEnumerator.Monitors())
-            windows.Add(new RegionSelectWindow(m, Complete));
+            windows.Add(new RegionSelectWindow(m, settings, Complete));
         foreach (var w in windows) w.Show();
 
         // カーソルのあるモニタにフォーカスを置き、Esc がすぐ効くようにする。
@@ -106,6 +119,8 @@ public sealed class RegionSelectWindow : Window
 
     private void OnDown(object sender, MouseButtonEventArgs e)
     {
+        // 案内バー（カーソルのスイッチ）の上ではドラッグを始めない。
+        if (_hint.IsMouseOver) return;
         _anchorDip = e.GetPosition(_canvas);
         _anchor = OverlayHelpers.ToPhysical(this, _monitor.Bounds, _anchorDip.Value);
         CaptureMouse();

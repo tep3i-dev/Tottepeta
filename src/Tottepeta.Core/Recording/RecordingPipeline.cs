@@ -7,6 +7,7 @@ namespace Tottepeta.Core.Recording;
 /// Stage1 収録のオーケストレーション。
 /// キャプチャは画面変化時にしかフレームを出さないため、最新フレームを保持し 24fps の一定間隔でエンコーダへ書き込む。
 /// 一時停止中はフレームも音声も捨て、タイムスタンプは一時停止時間を含まない。
+/// カーソルは映像に焼き込まず、フレームごとの位置を <see cref="CursorTrack"/> に記録する（含めるかは書き出し時に選ぶ）。
 /// </summary>
 public sealed class RecordingPipeline : IDisposable
 {
@@ -17,7 +18,7 @@ public sealed class RecordingPipeline : IDisposable
     private readonly ICursorStateSource? _cursor;
     private readonly IAudioCapturer? _audio;
     private readonly RecordingClock _clock;
-    private readonly CursorOverlayRenderer _cursorRenderer = new();
+    private readonly CursorTrack _cursorTrack = new();
 
     private readonly object _frameGate = new();
     private byte[] _latest = [];
@@ -119,7 +120,7 @@ public sealed class RecordingPipeline : IDisposable
         _encoder.Close();
 
         var duration = FrameTime(_lastFrameIndex + 1);
-        return new RecordingResult(_outputPath, duration, _size, _audio is not null);
+        return new RecordingResult(_outputPath, duration, _size, _audio is not null, _cursor is null ? null : _cursorTrack);
     }
 
     private void OnFrame(in CapturedFrame frame)
@@ -205,11 +206,9 @@ public sealed class RecordingPipeline : IDisposable
                     origin = _latestOrigin;
                 }
 
-                if (_cursor is not null)
-                    _cursorRenderer.Render(work, _size.Width, _size.Height, _stride, origin, _cursor.Snapshot());
-
                 // 処理落ちで index が飛んだ場合は直前フレームの表示時間を延ばし、尺を実時間に合わせる。
                 var ts = FrameTime(_lastFrameIndex + 1);
+                if (_cursor is not null) _cursorTrack.Record(ts, _cursor.Snapshot(), origin);
                 _encoder.WriteVideoFrame(work, _stride, ts, FrameTime(index + 1) - ts);
                 _lastFrameIndex = index;
             }

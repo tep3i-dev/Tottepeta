@@ -5,7 +5,9 @@
 //   record-window <タイトル一部> <秒>        ウィンドウを録画
 //   record-region <x> <y> <w> <h> <秒>       範囲を録画
 //   export <入力> <mail|standard|hq> <出力> [--audio]   Stage2 書き出し
+//   cursor-test <出力フォルダ>               合成素材でカーソル合成を確認
 //   clipboard <ファイル>                     CF_HDROP でクリップボードへコピー
+//   ※ record-* に --export-cursor <出力> を付けると、録画直後にカーソル付きで書き出す
 
 using System.Diagnostics;
 using Tottepeta.Core.Capture;
@@ -74,6 +76,9 @@ switch (args.FirstOrDefault())
         }
         return 0;
 
+    case "cursor-test":
+        return await CursorTest(args[1]);
+
     case "clipboard":
         new ClipboardFileWriter().CopyFile(args[1]);
         Console.WriteLine("copied (CF_HDROP)");
@@ -108,7 +113,24 @@ int Record(CaptureTarget target, double seconds, bool mic)
     double cpuPercent = cpu.TotalSeconds / (seconds + 0.5) / Environment.ProcessorCount * 100;
     Console.WriteLine($"done: {result.TempFilePath}");
     Console.WriteLine($"  size={result.VideoSize} duration={result.Duration.TotalSeconds:0.00}s file={FileSizeText.Format(new FileInfo(result.TempFilePath).Length)} wall={sw.Elapsed.TotalSeconds:0.0}s cpu={cpuPercent:0.0}%");
+    if (result.Cursor is { } track)
+    {
+        var vis = track.Samples.Where(x => x.Visible).ToList();
+        Console.WriteLine($"  cursor: samples={track.Samples.Count} visible={vis.Count} clicks={track.Clicks.Count} shapeIds={string.Join(",", track.Samples.Select(x => x.ShapeId).Distinct())}");
+        if (track.Samples.Count > 0)
+            Console.WriteLine($"  cursor x=[{track.Samples.Min(x => x.Position.X)}..{track.Samples.Max(x => x.Position.X)}] y=[{track.Samples.Min(x => x.Position.Y)}..{track.Samples.Max(x => x.Position.Y)}]");
+    }
     cursor.Dispose();
+
+    if (Opt("--export-cursor", "") is { Length: > 0 } exportPath && result.Cursor is not null)
+    {
+        var ffmpeg = FfmpegLocator.Find()!;
+        var trim = TrimRange.Full(result.Duration);
+        var plan = new BitrateCalculator().Calculate(ExportPreset.Mail, trim.Duration, result.HasAudio, result.VideoSize).Plan!;
+        new FfmpegExportTranscoder(ffmpeg, Path.Combine(tempRoot, "work"))
+            .ExportAsync(new ExportRequest(result.TempFilePath, exportPath, trim, plan, result.Cursor), null, CancellationToken.None).GetAwaiter().GetResult();
+        Console.WriteLine($"  exported with cursor: {exportPath}");
+    }
     return 0;
 }
 
@@ -131,6 +153,38 @@ async Task<int> Export(string input, string presetName, string output, bool hasA
         new Progress<double>(p => { int pct = (int)(p * 100); if (pct / 10 != lastPct / 10) { lastPct = pct; Console.WriteLine($"  {pct}%"); } }),
         CancellationToken.None);
     Console.WriteLine($"exported: {output} {FileSizeText.Format(new FileInfo(output).Length)} ({new FileInfo(output).Length} bytes) in {sw.Elapsed.TotalSeconds:0.0}s");
+    return 0;
+}
+
+// 合成素材（白い 640×360）＋合成した軌跡＋実際の矢印カーソルの形で、書き出し時のカーソル合成を確かめる。
+async Task<int> CursorTest(string outDir)
+{
+    var ffmpeg = FfmpegLocator.Find() ?? throw new InvalidOperationException("ffmpeg not found");
+    Directory.CreateDirectory(outDir);
+    string src = Path.Combine(outDir, "cursor-src.mp4");
+    var gen = Process.Start(new ProcessStartInfo(ffmpeg, $"-v error -y -f lavfi -i color=c=white:s=640x360:r=24:d=3 -pix_fmt yuv420p \"{src}\"") { UseShellExecute = false })!;
+    await gen.WaitForExitAsync();
+
+    var arrow = Tottepeta.Windows.Cursor.CursorShapeCapture.CaptureStandardArrow() ?? throw new InvalidOperationException("arrow capture failed");
+    Console.WriteLine($"arrow: {arrow.Width}x{arrow.Height} hotspot={arrow.Hotspot}");
+    var track = new Tottepeta.Core.Cursor.CursorTrack();
+    for (int k = 0; k < 72; k++)
+    {
+        var t = TimeSpan.FromTicks(k * TimeSpan.TicksPerSecond / 24);
+        var pos = new PixelPoint(100 + k * 5, 100 + k * 2);
+        var clicks = k == 24 ? new[] { new Tottepeta.Core.Cursor.ClickEvent(pos, t) } : [];
+        track.Record(t, new Tottepeta.Core.Cursor.CursorSnapshot(pos, true, clicks, t, arrow), default);
+    }
+
+    var trim = new TrimRange(TimeSpan.FromSeconds(0.5), TimeSpan.FromSeconds(2.5));
+    var transcoder = new FfmpegExportTranscoder(ffmpeg, Path.Combine(tempRoot, "work"));
+    foreach (var preset in new[] { ExportPreset.Mail, ExportPreset.HighQuality })
+    {
+        var plan = new BitrateCalculator().Calculate(preset, trim.Duration, false, new PixelSize(640, 360)).Plan!;
+        string output = Path.Combine(outDir, $"cursor-{preset.Kind}.mp4");
+        await transcoder.ExportAsync(new ExportRequest(src, output, trim, plan, track), null, CancellationToken.None);
+        Console.WriteLine($"exported {output} {FileSizeText.Format(new FileInfo(output).Length)}");
+    }
     return 0;
 }
 

@@ -77,9 +77,9 @@ public sealed class WgcScreenCapturer : IScreenCapturer
     private static void ConfigureSession(GraphicsCaptureSession session)
     {
         const string sessionType = "Windows.Graphics.Capture.GraphicsCaptureSession";
-        // マウスカーソルは実カーソルを写し、強調表示はフレーム合成で上から描く。
+        // カーソルは映像に焼き込まない。含めるかどうかは書き出し時に選び、軌跡から合成する。
         if (ApiInformation.IsPropertyPresent(sessionType, nameof(GraphicsCaptureSession.IsCursorCaptureEnabled)))
-            session.IsCursorCaptureEnabled = true;
+            session.IsCursorCaptureEnabled = false;
         // 黄色いキャプチャ枠は出さない（録画範囲の明示は自前の赤枠で行う）。Windows 11 以降のみ。
         if (ApiInformation.IsPropertyPresent(sessionType, nameof(GraphicsCaptureSession.IsBorderRequired)))
         {

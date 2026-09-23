@@ -18,41 +18,75 @@ public static class FfmpegArguments
 
     /// <param name="passLogPrefix">2パス時の統計ファイルの接頭辞（一時ディレクトリ内）。</param>
     /// <param name="nullDevice">1パス目の出力先（Windows では "NUL"）。</param>
+    /// <param name="cursorCommandFile">
+    /// カーソルを合成する場合の sendcmd ファイル名（作業ディレクトリからの相対）。指定時はカーソルのスプライトを
+    /// 標準入力から <see cref="CursorLayer.SpriteSize"/> 四方の BGRA rawvideo で受け取る。
+    /// </param>
     /// <returns>実行順の各パスの引数列。</returns>
     public static IReadOnlyList<IReadOnlyList<string>> Build(
-        string inputPath, string outputPath, TrimRange trim, ExportPlan plan, string passLogPrefix, string nullDevice)
+        string inputPath, string outputPath, TrimRange trim, ExportPlan plan, string passLogPrefix, string nullDevice,
+        string? cursorCommandFile = null)
     {
         return plan.Mode switch
         {
-            ExportEncodeMode.Crf => [Pass(inputPath, outputPath, trim, plan, pass: null, passLogPrefix)],
+            ExportEncodeMode.Crf => [Pass(inputPath, outputPath, trim, plan, pass: null, passLogPrefix, cursorCommandFile)],
             ExportEncodeMode.TwoPassVbr =>
             [
-                Pass(inputPath, nullDevice, trim, plan, pass: 1, passLogPrefix),
-                Pass(inputPath, outputPath, trim, plan, pass: 2, passLogPrefix),
+                Pass(inputPath, nullDevice, trim, plan, pass: 1, passLogPrefix, cursorCommandFile),
+                Pass(inputPath, outputPath, trim, plan, pass: 2, passLogPrefix, cursorCommandFile),
             ],
             _ => throw new ArgumentOutOfRangeException(nameof(plan)),
         };
     }
 
-    private static List<string> Pass(string input, string output, TrimRange trim, ExportPlan plan, int? pass, string passLogPrefix)
+    private static List<string> Pass(string input, string output, TrimRange trim, ExportPlan plan, int? pass, string passLogPrefix, string? cursorCommandFile)
     {
         bool isAnalysisPass = pass == 1;
-        var a = new List<string>
-        {
-            "-hide_banner", "-nostdin", "-y",
+        bool withCursor = cursorCommandFile is not null;
+        // 標準入力をスプライトの入力に使うときは -nostdin を付けない。
+        var a = new List<string> { "-hide_banner" };
+        if (!withCursor) a.Add("-nostdin");
+        a.AddRange(
+        [
+            "-y",
             "-progress", "pipe:1", "-nostats",
             // -ss を入力前に置く入力シーク。再エンコード時はフレーム精度で切れる。
             "-ss", Seconds(trim.Start),
             "-i", input,
-            "-t", Seconds(trim.Duration),
-            "-map", "0:v:0",
-        };
+        ]);
+
+        if (withCursor)
+        {
+            string size = $"{CursorLayer.SpriteSize}x{CursorLayer.SpriteSize}";
+            a.AddRange(
+            [
+                "-f", "rawvideo", "-pix_fmt", "bgra", "-video_size", size,
+                "-framerate", CursorLayer.Fps.ToString(CultureInfo.InvariantCulture),
+                "-thread_queue_size", "512",
+                "-i", "pipe:0",
+            ]);
+        }
+
+        a.AddRange(["-t", Seconds(trim.Duration)]);
+
+        if (withCursor)
+        {
+            a.AddRange(
+            [
+                "-filter_complex",
+                $"[1:v]sendcmd=f={cursorCommandFile}[cur];[0:v][cur]{CursorLayer.OverlayName}=x=0:y=0:eval=frame,fps={plan.Fps}[v]",
+                "-map", "[v]",
+            ]);
+        }
+        else
+        {
+            a.AddRange(["-map", "0:v:0", "-vf", $"fps={plan.Fps}"]);
+        }
 
         if (plan.HasAudio && !isAnalysisPass) a.AddRange(["-map", "0:a:0?"]);
 
         a.AddRange(
         [
-            "-vf", $"fps={plan.Fps}",
             "-c:v", VideoCodec,
             "-preset", X264Preset,
             "-profile:v", "high",

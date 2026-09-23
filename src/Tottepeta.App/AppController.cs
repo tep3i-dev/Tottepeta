@@ -61,18 +61,18 @@ public sealed class AppController
 
     private Task<CaptureTarget?> PickWindow()
     {
-        var picker = new WindowPickerWindow();
+        var picker = new WindowPickerWindow(_services.Settings);
         return Task.FromResult<CaptureTarget?>(picker.ShowDialog() == true ? picker.Selected : null);
     }
 
-    private async Task<CaptureTarget?> PickRegion() => await RegionSelectWindow.SelectAsync();
+    private async Task<CaptureTarget?> PickRegion() => await RegionSelectWindow.SelectAsync(_services.Settings);
 
     private async Task<CaptureTarget?> PickMonitor()
     {
         var monitors = CaptureTargetEnumerator.Monitors();
         // 仕様§5.1：モニタが1枚なら選ばせずに即開始する。
         if (monitors.Count == 1) return monitors[0];
-        return await MonitorPickWindow.SelectAsync(monitors);
+        return await MonitorPickWindow.SelectAsync(monitors, _services.Settings);
     }
 
     private void StartRecording(CaptureTarget target)

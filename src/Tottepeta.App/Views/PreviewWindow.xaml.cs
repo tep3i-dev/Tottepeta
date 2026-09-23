@@ -1,10 +1,14 @@
 using System.ComponentModel;
 using System.IO;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using Microsoft.Win32;
 using Tottepeta.App.Services;
+using Tottepeta.Core.Cursor;
 using Tottepeta.Core.Export;
 using Tottepeta.Core.Recording;
 
@@ -17,6 +21,9 @@ public partial class PreviewWindow : Window
     private readonly RecordingResult _recording;
     private readonly PreviewViewModel _vm;
     private readonly DispatcherTimer _tick;
+    private readonly CursorOverlayRenderer _cursorRenderer = new();
+    private readonly byte[] _sprite = new byte[CursorLayer.SpriteSize * CursorLayer.SpriteSize * 4];
+    private readonly WriteableBitmap _spriteBitmap = new(CursorLayer.SpriteSize, CursorLayer.SpriteSize, 96, 96, PixelFormats.Bgra32, null);
     private CancellationTokenSource? _exportCts;
     private bool _playing;
     private bool _exported;
@@ -25,9 +32,12 @@ public partial class PreviewWindow : Window
     {
         _services = services;
         _recording = recording;
-        _vm = new PreviewViewModel(services.BitrateCalculator, recording);
+        _vm = new PreviewViewModel(services.BitrateCalculator, recording, services.Settings);
         InitializeComponent();
         DataContext = _vm;
+        CursorImage.Source = _spriteBitmap;
+        _vm.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(PreviewViewModel.IncludeCursor)) UpdateCursorOverlay(); };
+        CursorCanvas.SizeChanged += (_, _) => UpdateCursorOverlay();
 
         Timeline.Duration = recording.Duration;
         Timeline.RangeChanged += (_, isStart) =>
@@ -66,6 +76,7 @@ public partial class PreviewWindow : Window
 
     private void OnTick()
     {
+        UpdateCursorOverlay();
         if (!_playing) return;
         var pos = Player.Position;
         if (pos >= _vm.Trim.End)
@@ -104,6 +115,32 @@ public partial class PreviewWindow : Window
     {
         Player.Position = t;
         Timeline.Position = t;
+        UpdateCursorOverlay();
+    }
+
+    /// <summary>プレビューの現在位置のカーソルを、動画の表示領域に合わせて重ねる。</summary>
+    private void UpdateCursorOverlay()
+    {
+        if (!_vm.IncludeCursor || _recording.Cursor is not { } track || CursorCanvas.ActualWidth <= 0)
+        {
+            CursorImage.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        var t = _playing ? Player.Position : Timeline.Position;
+        var origin = CursorLayer.RenderSprite(track, t, _sprite, _cursorRenderer);
+        int size = CursorLayer.SpriteSize;
+        _spriteBitmap.WritePixels(new Int32Rect(0, 0, size, size), _sprite, size * 4, 0);
+
+        // Stretch=Uniform と同じ配置を計算する。
+        double vw = _recording.VideoSize.Width, vh = _recording.VideoSize.Height;
+        double scale = Math.Min(CursorCanvas.ActualWidth / vw, CursorCanvas.ActualHeight / vh);
+        double ox = (CursorCanvas.ActualWidth - vw * scale) / 2, oy = (CursorCanvas.ActualHeight - vh * scale) / 2;
+        CursorCanvas.Clip = new RectangleGeometry(new Rect(ox, oy, vw * scale, vh * scale));
+        CursorImage.Width = CursorImage.Height = size * scale;
+        Canvas.SetLeft(CursorImage, ox + origin.X * scale);
+        Canvas.SetTop(CursorImage, oy + origin.Y * scale);
+        CursorImage.Visibility = Visibility.Visible;
     }
 
     private void OnDiscard(object sender, RoutedEventArgs e) => Close();
@@ -150,7 +187,8 @@ public partial class PreviewWindow : Window
 
         try
         {
-            await transcoder.ExportAsync(new ExportRequest(_recording.TempFilePath, output, _vm.Trim, plan), progress, _exportCts.Token);
+            var cursor = _vm.IncludeCursor ? _recording.Cursor : null;
+            await transcoder.ExportAsync(new ExportRequest(_recording.TempFilePath, output, _vm.Trim, plan, cursor), progress, _exportCts.Token);
             _exported = true;
             Close();
             Exported?.Invoke(this, output);
@@ -194,6 +232,7 @@ public partial class PreviewWindow : Window
     protected override void OnClosed(EventArgs e)
     {
         _tick.Stop();
+        _vm.Dispose();
         Player.Close();
         base.OnClosed(e);
         if (!_exported) Discarded?.Invoke(this, EventArgs.Empty);

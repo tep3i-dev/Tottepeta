@@ -3,6 +3,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
+using Tottepeta.App.Services;
 using Tottepeta.Core.Capture;
 using Tottepeta.Windows.Shell;
 
@@ -17,9 +18,10 @@ public partial class WindowPickerWindow : Window
     private readonly List<(Border Host, DwmThumbnail Thumb)> _thumbs = [];
     private readonly IReadOnlyList<CaptureTarget.Window> _windows;
 
-    public WindowPickerWindow()
+    public WindowPickerWindow(UserSettings settings)
     {
         InitializeComponent();
+        CursorToggleHost.Content = OverlayHelpers.CreateCursorToggle(settings, onDark: false);
         _windows = CaptureTargetEnumerator.Windows().Take(MaxWindows).ToList();
 
         int columns = _windows.Count switch { <= 4 => 2, <= 9 => 3, <= 16 => 4, _ => 5 };
@@ -55,6 +57,7 @@ public partial class WindowPickerWindow : Window
                 Tag = w,
                 ToolTip = w.Title,
             };
+            System.Windows.Automation.AutomationProperties.SetName(button, w.Title);
             button.Click += (_, _) => Choose(w);
             Tiles.Children.Add(button);
             _thumbs.Add((host, null!));

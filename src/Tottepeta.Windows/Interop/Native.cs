@@ -105,6 +105,44 @@ internal static class Native
     [DllImport("winmm.dll")] public static extern uint timeBeginPeriod(uint period);
     [DllImport("winmm.dll")] public static extern uint timeEndPeriod(uint period);
 
+    [StructLayout(LayoutKind.Sequential)]
+    public struct ICONINFO
+    {
+        public bool fIcon;
+        public int xHotspot;
+        public int yHotspot;
+        public nint hbmMask;
+        public nint hbmColor;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct BITMAP
+    {
+        public int bmType, bmWidth, bmHeight, bmWidthBytes;
+        public ushort bmPlanes, bmBitsPixel;
+        public nint bmBits;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct BITMAPINFOHEADER
+    {
+        public int biSize, biWidth, biHeight;
+        public ushort biPlanes, biBitCount;
+        public int biCompression, biSizeImage, biXPelsPerMeter, biYPelsPerMeter, biClrUsed, biClrImportant;
+    }
+
+    public const int DI_NORMAL = 0x0003;
+
+    [DllImport("user32.dll")] public static extern bool GetIconInfo(nint hIcon, out ICONINFO info);
+    [DllImport("user32.dll")] public static extern bool DrawIconEx(nint hdc, int x, int y, nint hIcon, int cx, int cy, int step, nint brush, int flags);
+    [DllImport("gdi32.dll")] public static extern int GetObjectW(nint h, int size, out BITMAP bmp);
+    [DllImport("gdi32.dll")] public static extern nint CreateCompatibleDC(nint hdc);
+    [DllImport("gdi32.dll")] public static extern bool DeleteDC(nint hdc);
+    [DllImport("gdi32.dll")] public static extern nint CreateDIBSection(nint hdc, ref BITMAPINFOHEADER info, uint usage, out nint bits, nint section, uint offset);
+    [DllImport("gdi32.dll")] public static extern nint SelectObject(nint hdc, nint obj);
+    [DllImport("gdi32.dll")] public static extern bool DeleteObject(nint obj);
+    [DllImport("gdi32.dll")] public static extern bool GdiFlush();
+
     [DllImport("d3d11.dll")] public static extern int CreateDirect3D11DeviceFromDXGIDevice(nint dxgiDevice, out nint graphicsDevice);
 
     public static string GetWindowText(nint hwnd)

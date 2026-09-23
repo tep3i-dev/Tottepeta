@@ -1,5 +1,7 @@
+using System.ComponentModel;
 using System.IO;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace Tottepeta.App.Services;
 
@@ -7,14 +9,32 @@ namespace Tottepeta.App.Services;
 /// 前回の選択を覚えておくだけの小さな状態（設定画面は作らない：原則1）。
 /// レジストリは使わず %LOCALAPPDATA%\Tottepeta\settings.json に置く。
 /// </summary>
-public sealed class UserSettings
+public sealed class UserSettings : INotifyPropertyChanged
 {
     private string _path = "";
+    private bool _includeCursor = true;
 
     public bool MicrophoneEnabled { get; set; }
 
+    /// <summary>
+    /// マウスカーソル（強調表示を含む）を書き出しに含めるか。録画前の選択画面とトリム画面の両方で切り替えられ、
+    /// どの画面のスイッチもこの値を共有する。
+    /// </summary>
+    public bool IncludeCursor
+    {
+        get => _includeCursor;
+        set
+        {
+            if (_includeCursor == value) return;
+            _includeCursor = value;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IncludeCursor)));
+        }
+    }
+
     /// <summary>最後に保存したフォルダ。保存ダイアログの初期位置に使う。</summary>
     public string? LastSaveFolder { get; set; }
+
+    public event PropertyChangedEventHandler? PropertyChanged;
 
     public static UserSettings Load(string path)
     {
