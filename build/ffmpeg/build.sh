@@ -102,6 +102,7 @@ fi
 
 # --- ffmpeg。書き出し・解析・機能確認（FfmpegProbe）で使うものだけを有効にする。
 #     --disable-autodetect で、意図しない（nonfree や GPL の）部品が紛れ込まないようにする。--enable-nonfree は絶対に付けない。
+#     h264_mf（mfenc.c）は D3D11 の型を前提にしているため、自動検出を止めた分 d3d11va を明示的に有効にする。
 cd "$SRC/ffmpeg"
 make distclean >/dev/null 2>&1 || true
 run ffmpeg-configure ./configure \
@@ -120,6 +121,7 @@ run ffmpeg-configure ./configure \
   --enable-bsf=h264_metadata \
   --enable-encoder=aac,h264_mf,h264_amf,h264_nvenc,h264_qsv \
   --enable-mediafoundation --enable-amf --enable-ffnvcodec --enable-nvenc --enable-libvpl \
+  --enable-d3d11va \
   --enable-filter=fps,crop,scale,overlay,sendcmd,format,pan,amix,aresample,aformat,null,anull \
   "${ENABLE_GPL[@]}" \
   --extra-version="tottepeta-$VARIANT"
