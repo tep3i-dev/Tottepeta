@@ -23,6 +23,7 @@ public sealed class AppServices
         // 仕様§4：%LOCALAPPDATA%\Temp\Tottepeta\
         TempStore = new TempRecordingStore(Path.Combine(localAppData, "Temp", "Tottepeta"));
         Settings = UserSettings.Load(Path.Combine(localAppData, "Tottepeta", "settings.json"));
+        Settings.PropertyChanged += (_, _) => Settings.Save();
     }
 
     public TempRecordingStore TempStore { get; }

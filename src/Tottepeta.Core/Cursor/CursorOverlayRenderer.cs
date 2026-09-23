@@ -3,7 +3,8 @@ using Tottepeta.Core.Capture;
 namespace Tottepeta.Core.Cursor;
 
 /// <summary>
-/// カーソル周囲の半透明円と、クリック時のリップル（広がって消える円）を BGRA フレームに描き込む。
+/// カーソル本体・周囲の半透明円・クリック時のリップル（広がって消える円）を BGRA（ストレートアルファ）に描き込む。
+/// 不透明なフレームにも、透明なカーソル用レイヤーにも描ける（Porter-Duff の over で合成）。
 /// MVP では色・サイズの設定を持たない（仕様§6）。
 /// </summary>
 public sealed class CursorOverlayRenderer
@@ -24,11 +25,9 @@ public sealed class CursorOverlayRenderer
     {
         if (!state.Visible && state.RecentClicks.Count == 0) return;
 
+        float cx = state.Position.X - frameOrigin.X, cy = state.Position.Y - frameOrigin.Y;
         if (state.Visible)
-        {
-            float cx = state.Position.X - frameOrigin.X, cy = state.Position.Y - frameOrigin.Y;
             DrawDisc(bgra, width, height, stride, cx, cy, HaloRadius, HaloColor, HaloAlpha);
-        }
 
         foreach (var click in state.RecentClicks)
         {
@@ -39,34 +38,47 @@ public sealed class CursorOverlayRenderer
             float eased = (float)(1 - Math.Pow(1 - t, 3));
             float radius = RippleStartRadius + (RippleEndRadius - RippleStartRadius) * eased;
             float alpha = RippleStartAlpha * (float)(1 - t);
-            float cx = click.Position.X - frameOrigin.X, cy = click.Position.Y - frameOrigin.Y;
-            DrawRing(bgra, width, height, stride, cx, cy, radius, RippleThickness, RippleColor, alpha);
+            DrawRing(bgra, width, height, stride, click.Position.X - frameOrigin.X, click.Position.Y - frameOrigin.Y,
+                radius, RippleThickness, RippleColor, alpha);
+        }
+
+        // カーソル本体は最前面に描き、輪郭をくっきり保つ。
+        if (state.Visible && state.Shape is { } shape)
+            DrawShape(bgra, width, height, stride, (int)cx - shape.Hotspot.X, (int)cy - shape.Hotspot.Y, shape);
+    }
+
+    private static void DrawShape(Span<byte> px, int w, int h, int stride, int left, int top, CursorShape shape)
+    {
+        for (int sy = 0; sy < shape.Height; sy++)
+        {
+            int y = top + sy;
+            if (y < 0 || y >= h) continue;
+            var row = px.Slice(y * stride, w * 4);
+            for (int sx = 0; sx < shape.Width; sx++)
+            {
+                int x = left + sx;
+                if (x < 0 || x >= w) continue;
+                int si = (sy * shape.Width + sx) * 4;
+                byte a = shape.Bgra[si + 3];
+                if (a == 0) continue;
+                BlendOver(row, x * 4, (shape.Bgra[si], shape.Bgra[si + 1], shape.Bgra[si + 2]), a / 255f);
+            }
         }
     }
 
     private static void DrawDisc(Span<byte> px, int w, int h, int stride, float cx, float cy, float r, (byte B, byte G, byte R) c, float alpha)
     {
-        ForEachPixel(w, h, cx, cy, r + 1, (x, y, d) =>
-        {
-            // 縁 1px をアンチエイリアス。
-            float coverage = Math.Clamp(r - d + 0.5f, 0f, 1f);
-            return coverage * alpha;
-        }, px, stride, c);
+        // 縁 1px をアンチエイリアス。
+        ForEachPixel(w, h, cx, cy, r + 1, d => Math.Clamp(r - d + 0.5f, 0f, 1f) * alpha, px, stride, c);
     }
 
     private static void DrawRing(Span<byte> px, int w, int h, int stride, float cx, float cy, float r, float thickness, (byte B, byte G, byte R) c, float alpha)
     {
         float half = thickness / 2;
-        ForEachPixel(w, h, cx, cy, r + half + 1, (x, y, d) =>
-        {
-            float coverage = Math.Clamp(half - Math.Abs(d - r) + 0.5f, 0f, 1f);
-            return coverage * alpha;
-        }, px, stride, c);
+        ForEachPixel(w, h, cx, cy, r + half + 1, d => Math.Clamp(half - Math.Abs(d - r) + 0.5f, 0f, 1f) * alpha, px, stride, c);
     }
 
-    private delegate float AlphaAt(int x, int y, float distance);
-
-    private static void ForEachPixel(int w, int h, float cx, float cy, float extent, AlphaAt alphaAt, Span<byte> px, int stride, (byte B, byte G, byte R) c)
+    private static void ForEachPixel(int w, int h, float cx, float cy, float extent, Func<float, float> alphaAt, Span<byte> px, int stride, (byte B, byte G, byte R) c)
     {
         int x0 = Math.Max(0, (int)MathF.Floor(cx - extent)), x1 = Math.Min(w - 1, (int)MathF.Ceiling(cx + extent));
         int y0 = Math.Max(0, (int)MathF.Floor(cy - extent)), y1 = Math.Min(h - 1, (int)MathF.Ceiling(cy + extent));
@@ -79,16 +91,22 @@ public sealed class CursorOverlayRenderer
             for (int x = x0; x <= x1; x++)
             {
                 float dx = x + 0.5f - cx;
-                float a = alphaAt(x, y, MathF.Sqrt(dx * dx + dy * dy));
-                if (a <= 0) continue;
-
-                int i = x * 4;
-                row[i + 0] = Blend(row[i + 0], c.B, a);
-                row[i + 1] = Blend(row[i + 1], c.G, a);
-                row[i + 2] = Blend(row[i + 2], c.R, a);
+                float a = alphaAt(MathF.Sqrt(dx * dx + dy * dy));
+                if (a > 0) BlendOver(row, x * 4, c, a);
             }
         }
     }
 
-    private static byte Blend(byte dst, byte src, float a) => (byte)(dst + (src - dst) * a + 0.5f);
+    /// <summary>ストレートアルファ同士の over 合成。不透明な下地では通常のアルファブレンドと一致する。</summary>
+    private static void BlendOver(Span<byte> row, int i, (byte B, byte G, byte R) c, float a)
+    {
+        float da = row[i + 3] / 255f;
+        float oa = a + da * (1 - a);
+        if (oa <= 0) return;
+        float k = da * (1 - a);
+        row[i + 0] = (byte)((c.B * a + row[i + 0] * k) / oa + 0.5f);
+        row[i + 1] = (byte)((c.G * a + row[i + 1] * k) / oa + 0.5f);
+        row[i + 2] = (byte)((c.R * a + row[i + 2] * k) / oa + 0.5f);
+        row[i + 3] = (byte)(oa * 255 + 0.5f);
+    }
 }

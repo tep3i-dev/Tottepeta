@@ -19,6 +19,10 @@
                 <Grid>
                     <MediaElement x:Name="Player" LoadedBehavior="Manual" UnloadedBehavior="Close" ScrubbingEnabled="True"
                                   Stretch="Uniform" MediaOpened="OnMediaOpened" MediaFailed="OnMediaFailed" />
+                    <!-- 録画にはカーソルが入っていないので、含める場合は書き出しと同じスプライトを上に重ねて見せる -->
+                    <Canvas x:Name="CursorCanvas" IsHitTestVisible="False" ClipToBounds="True">
+                        <Image x:Name="CursorImage" Stretch="Fill" RenderOptions.BitmapScalingMode="HighQuality" />
+                    </Canvas>
                     <Border x:Name="PlayBadge" Width="64" Height="64" CornerRadius="32" Background="#99000000" IsHitTestVisible="False">
                         <TextBlock Text="&#xE768;" FontFamily="{StaticResource IconFont}" FontSize="26" Foreground="White"
                                    HorizontalAlignment="Center" VerticalAlignment="Center" Margin="4,0,0,0" />
@@ -62,6 +66,20 @@
             </ItemsControl>
 
             <DockPanel Grid.Row="3" Margin="4,16,4,0" LastChildFill="False">
+                <CheckBox Content="マウスカーソルを含める" FontSize="14" VerticalAlignment="Center" VerticalContentAlignment="Center"
+                          Margin="0,0,20,0" Cursor="Hand" AutomationProperties.Name="マウスカーソルを含める"
+                          ToolTip="マウスカーソルとクリックの強調表示を動画に入れます"
+                          IsChecked="{Binding IncludeCursor, Mode=TwoWay}">
+                    <CheckBox.Style>
+                        <Style TargetType="CheckBox">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding CanIncludeCursor}" Value="False">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </CheckBox.Style>
+                </CheckBox>
                 <TextBlock Text="{Binding Message}" Foreground="{StaticResource Warning}" FontSize="14" VerticalAlignment="Center"
                            TextWrapping="Wrap" MaxWidth="620" />
                 <Button DockPanel.Dock="Right" Style="{StaticResource Primary}" Content="保存…" MinWidth="120"

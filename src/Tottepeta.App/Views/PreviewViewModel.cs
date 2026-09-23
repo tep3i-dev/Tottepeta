@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
+using Tottepeta.App.Services;
 using Tottepeta.Core.Export;
 using Tottepeta.Core.Recording;
 
@@ -47,16 +48,19 @@ public sealed class PresetOption : INotifyPropertyChanged
 }
 
 /// <summary>プレビュー/書き出し画面の状態。トリム範囲が変わるたびに各プリセットの予想サイズを逆算し直す。</summary>
-public sealed class PreviewViewModel : INotifyPropertyChanged
+public sealed class PreviewViewModel : INotifyPropertyChanged, IDisposable
 {
     private readonly IBitrateCalculator _calculator;
     private readonly RecordingResult _recording;
+    private readonly UserSettings _settings;
     private TrimRange _trim;
 
-    public PreviewViewModel(IBitrateCalculator calculator, RecordingResult recording)
+    public PreviewViewModel(IBitrateCalculator calculator, RecordingResult recording, UserSettings settings)
     {
         _calculator = calculator;
         _recording = recording;
+        _settings = settings;
+        _settings.PropertyChanged += OnSettingsChanged;
         _trim = TrimRange.Full(recording.Duration);
         Presets =
         [
@@ -80,6 +84,25 @@ public sealed class PreviewViewModel : INotifyPropertyChanged
             Recalculate();
         }
     }
+
+    /// <summary>カーソルの軌跡がある録画か（無ければスイッチを出さない）。</summary>
+    public bool CanIncludeCursor => _recording.Cursor is not null;
+
+    /// <summary>書き出しにマウスカーソルを含めるか。録画前の選択画面で選んだ値が初期値で、ここでの変更も次回へ引き継ぐ。</summary>
+    public bool IncludeCursor
+    {
+        get => CanIncludeCursor && _settings.IncludeCursor;
+        set => _settings.IncludeCursor = value;
+    }
+
+    private void OnSettingsChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(UserSettings.IncludeCursor))
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IncludeCursor)));
+    }
+
+    /// <summary>設定はアプリ全体で共有されるため、画面を閉じたら購読を外す。</summary>
+    public void Dispose() => _settings.PropertyChanged -= OnSettingsChanged;
 
     public PresetOption Selected => Presets.FirstOrDefault(p => p.IsSelected) ?? Presets[1];
 

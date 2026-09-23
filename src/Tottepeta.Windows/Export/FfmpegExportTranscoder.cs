@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using Tottepeta.Core.Cursor;
 using Tottepeta.Core.Export;
 
 namespace Tottepeta.Windows.Export;
@@ -24,13 +25,21 @@ public sealed class FfmpegExportTranscoder : IExportTranscoder
         // 書き出し途中のファイルを保存先に残さないよう、一時名で書いてから置き換える。
         string partial = request.OutputPath + ".part";
 
-        var passes = FfmpegArguments.Build(request.SourcePath, partial, request.Trim, request.Plan, passLog, "NUL");
+        // カーソルを含める場合は、位置のコマンドファイルを作業ディレクトリに置く（ffmpeg からは相対名で参照）。
+        string? cursorFile = null;
+        if (request.Cursor is not null)
+        {
+            cursorFile = Path.GetFileName(passLog) + "-cursor.txt";
+            await File.WriteAllTextAsync(Path.Combine(_workDirectory, cursorFile), CursorLayer.SendCmdScript(request.Cursor, request.Trim), cancellationToken);
+        }
+
+        var passes = FfmpegArguments.Build(request.SourcePath, partial, request.Trim, request.Plan, passLog, "NUL", cursorFile);
         try
         {
             for (int i = 0; i < passes.Count; i++)
             {
                 int passIndex = i;
-                await RunAsync(passes[i], t => progress?.Report(
+                await RunAsync(passes[i], request, t => progress?.Report(
                     FfmpegProgressParser.OverallProgress(passIndex, passes.Count, t, request.Trim.Duration)), cancellationToken);
             }
 
@@ -45,12 +54,13 @@ public sealed class FfmpegExportTranscoder : IExportTranscoder
         }
     }
 
-    private async Task RunAsync(IReadOnlyList<string> args, Action<TimeSpan> onOutTime, CancellationToken ct)
+    private async Task RunAsync(IReadOnlyList<string> args, ExportRequest request, Action<TimeSpan> onOutTime, CancellationToken ct)
     {
         var psi = new ProcessStartInfo(_ffmpegPath)
         {
             UseShellExecute = false,
             CreateNoWindow = true,
+            RedirectStandardInput = request.Cursor is not null,
             RedirectStandardOutput = true,
             RedirectStandardError = true,
             WorkingDirectory = _workDirectory,
@@ -77,9 +87,14 @@ public sealed class FfmpegExportTranscoder : IExportTranscoder
         process.BeginErrorReadLine();
         process.BeginOutputReadLine();
 
+        Task feeding = request.Cursor is { } track
+            ? Task.Run(() => FeedCursorSprites(process.StandardInput.BaseStream, track, request.Trim, ct), CancellationToken.None)
+            : Task.CompletedTask;
+
         try
         {
             await process.WaitForExitAsync(ct);
+            await feeding;
         }
         catch (OperationCanceledException)
         {
@@ -92,6 +107,30 @@ public sealed class FfmpegExportTranscoder : IExportTranscoder
             string diag;
             lock (stderrTail) diag = string.Join(Environment.NewLine, stderrTail);
             throw new ExportFailedException("書き出しに失敗しました。", diag);
+        }
+    }
+
+    /// <summary>カーソルのスプライトを rawvideo（BGRA）で標準入力へ流す。書き終えたら閉じて入力の終わりを知らせる。</summary>
+    private static void FeedCursorSprites(Stream stdin, CursorTrack track, TrimRange trim, CancellationToken ct)
+    {
+        var renderer = new CursorOverlayRenderer();
+        var sprite = new byte[CursorLayer.SpriteSize * CursorLayer.SpriteSize * 4];
+        try
+        {
+            int frames = CursorLayer.FrameCount(trim);
+            for (int k = 0; k < frames && !ct.IsCancellationRequested; k++)
+            {
+                CursorLayer.RenderSprite(track, CursorLayer.SourceTime(trim, k), sprite, renderer);
+                stdin.Write(sprite);
+            }
+        }
+        catch (IOException)
+        {
+            // ffmpeg が先に終了した（失敗・中断）。終了コードの側で扱う。
+        }
+        finally
+        {
+            try { stdin.Dispose(); } catch (IOException) { }
         }
     }
 

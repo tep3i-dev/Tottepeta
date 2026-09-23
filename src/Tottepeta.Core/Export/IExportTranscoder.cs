@@ -1,6 +1,9 @@
+using Tottepeta.Core.Cursor;
+
 namespace Tottepeta.Core.Export;
 
-public sealed record ExportRequest(string SourcePath, string OutputPath, TrimRange Trim, ExportPlan Plan);
+/// <param name="Cursor">カーソルを合成する場合の軌跡。null なら合成しない。</param>
+public sealed record ExportRequest(string SourcePath, string OutputPath, TrimRange Trim, ExportPlan Plan, CursorTrack? Cursor = null);
 
 /// <summary>Stage2：トリム確定後の本エンコード。</summary>
 public interface IExportTranscoder
