@@ -3,6 +3,8 @@
 学校・会社の資料作成のための画面録画アプリ（Windows 版 MVP）。
 録画そのものではなく「そのまま配れるファイルを作ること」が目的で、録画後に宛先（メール用 / 標準 / 高画質）を選ぶと、上限サイズに収まる MP4 を書き出します。
 
+動作環境：Windows 10 バージョン 2004（ビルド 19041）以降。それより前の版では録画バーと録画範囲の赤枠が映像に映り込みます。
+
 - 仕様：[docs/screenrec-spec.md](docs/screenrec-spec.md)
 - 実装プランと検証結果・仕様上の判断：[docs/implementation-plan.md](docs/implementation-plan.md)（§5）
 

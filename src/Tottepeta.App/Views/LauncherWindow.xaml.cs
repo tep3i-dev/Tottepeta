@@ -14,6 +14,8 @@ public partial class LauncherWindow : Window
     {
         _settings = settings;
         InitializeComponent();
+        // 不具合の報告で版を伝えてもらえるよう、設定画面を持たない代わりにタイトルに出す。
+        Title = $"Tottepeta {AppVersion.Display}";
         MicToggle.IsChecked = settings.MicrophoneEnabled;
         SystemAudioToggle.IsChecked = settings.SystemAudioEnabled;
         _ready = true;

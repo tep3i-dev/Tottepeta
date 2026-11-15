@@ -4,5 +4,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <LangVersion>latest</LangVersion>
     <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+    <!-- リリースでは CI が -p:Version で上書きする。手元のビルドは版の無いことが分かるようにする。 -->
+    <Version>0.0.0-dev</Version>
   </PropertyGroup>
 </Project>
