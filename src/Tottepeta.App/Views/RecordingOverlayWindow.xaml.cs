@@ -38,6 +38,7 @@ public partial class RecordingOverlayWindow : Window
         _tick = new DispatcherTimer(TimeSpan.FromMilliseconds(200), DispatcherPriority.Normal, (_, _) => Refresh(), Dispatcher);
         _meterTick = new DispatcherTimer(MeterInterval, DispatcherPriority.Render, (_, _) => RefreshMeters(), Dispatcher);
         _pipeline.TargetLost += (_, _) => Dispatcher.BeginInvoke(Stop);
+        _pipeline.Faulted += (_, _) => Dispatcher.BeginInvoke(Stop);
 
         SourceInitialized += OnSourceInitialized;
         Loaded += (_, _) =>
@@ -162,6 +163,12 @@ public partial class RecordingOverlayWindow : Window
             {
                 AppController.ShowError("録画できませんでした。画面の内容を取得できませんでした。");
                 result = null;
+            }
+            else if (_pipeline.Fault is { } fault)
+            {
+                AppController.ShowError(fault is LowDiskSpaceException
+                    ? fault.Message + "ここまでの分は保存できます。"
+                    : "録画中にエラーが起きたため、録画を止めました。ここまでの分は保存できます。", fault);
             }
         }
         catch (Exception ex)

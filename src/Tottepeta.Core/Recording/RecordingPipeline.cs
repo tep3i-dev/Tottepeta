@@ -14,12 +14,22 @@ public sealed class RecordingPipeline : IDisposable
 {
     public const int Fps = 24;
 
+    /// <summary>録画を始めるのに要る空き容量。4K の収録でも数分は続けられる量。</summary>
+    public const long MinimumFreeBytesToStart = 1L << 30;
+
+    /// <summary>録画中にこれを下回ったら止める。収録ファイルの確定と、書き出し前の作業に残す分。</summary>
+    public const long MinimumFreeBytesWhileRecording = 300L << 20;
+
+    private static readonly TimeSpan FreeSpaceCheckInterval = TimeSpan.FromSeconds(2);
+
     private readonly IScreenCapturer _capturer;
     private readonly IRecordingEncoder _encoder;
     private readonly ICursorStateSource? _cursor;
     private readonly IReadOnlyList<AudioInput> _audioInputs;
     private readonly RecordingClock _clock;
     private readonly CursorTrack _cursorTrack = new();
+    private readonly Func<string, long?> _freeSpace;
+    private Exception? _fault;
 
     private readonly object _frameGate = new();
     private byte[] _latest = [];
@@ -41,13 +51,15 @@ public sealed class RecordingPipeline : IDisposable
         IRecordingEncoder encoder,
         ICursorStateSource? cursor = null,
         IReadOnlyList<AudioInput>? audio = null,
-        RecordingClock? clock = null)
+        RecordingClock? clock = null,
+        Func<string, long?>? freeSpace = null)
     {
         _capturer = capturer;
         _encoder = encoder;
         _cursor = cursor;
         _audioInputs = audio ?? [];
         _clock = clock ?? new RecordingClock();
+        _freeSpace = freeSpace ?? DriveFreeSpace;
         _capturer.TargetLost += (_, _) => TargetLost?.Invoke(this, EventArgs.Empty);
     }
 
@@ -59,11 +71,24 @@ public sealed class RecordingPipeline : IDisposable
     /// <summary>録画対象が失われた（ウィンドウが閉じられた等）。呼び出し側で <see cref="Stop"/> すること。</summary>
     public event EventHandler? TargetLost;
 
+    /// <summary>
+    /// 録画を続けられなくなった（書き込みの失敗・空き容量の不足）。別スレッドから呼ばれる。
+    /// 呼び出し側で <see cref="Stop"/> すること。それまでの分は Stop で確定する。
+    /// </summary>
+    public event EventHandler<Exception>? Faulted;
+
+    /// <summary>録画を止める原因になった例外。無ければ null。</summary>
+    public Exception? Fault => Volatile.Read(ref _fault);
+
     public void Start(CaptureTarget target, string outputPath)
     {
         if (_state != RecordingState.Idle) throw new InvalidOperationException($"Cannot start from {_state}.");
 
         _outputPath = outputPath;
+        if (_freeSpace(outputPath) is { } free && free < MinimumFreeBytesToStart)
+            throw new LowDiskSpaceException(
+                $"ディスクの空き容量が足りません（残り {free >> 20:N0} MB）。{MinimumFreeBytesToStart >> 30} GB 以上空けてから録画してください。");
+
         var initial = _capturer.Start(target, OnFrame);
         _size = initial.ToEven();
         if (_size.IsEmpty)
@@ -132,9 +157,19 @@ public sealed class RecordingPipeline : IDisposable
         {
             lock (track)
             {
-                // 末尾で入力が途切れていた分（PC の音が鳴っていない等）も映像の長さまで無音で埋める。
-                WriteSilence(track, duration - BytesToTime(track.Writer.DataBytes, track.Format));
-                track.Writer.Dispose();
+                if (track.Failed) continue;
+                try
+                {
+                    // 末尾で入力が途切れていた分（PC の音が鳴っていない等）も映像の長さまで無音で埋める。
+                    WriteSilence(track, duration - BytesToTime(track.Writer.DataBytes, track.Format));
+                    track.Writer.Dispose();
+                }
+                catch (Exception)
+                {
+                    // 音声を確定できなくても映像は残す（この入力は書き出しの選択肢に出さない）。
+                    track.Failed = true;
+                    continue;
+                }
             }
             recorded.Add(new RecordedAudioTrack(track.Input.Source, track.Path));
         }
@@ -169,17 +204,32 @@ public sealed class RecordingPipeline : IDisposable
 
     private void OnAudio(AudioTrackRecorder track, ReadOnlySpan<byte> pcm)
     {
-        if (_state != RecordingState.Recording || !_clock.IsRunning) return;
+        if (_state != RecordingState.Recording || !_clock.IsRunning || Fault is not null) return;
         lock (track)
         {
-            if (track.Closed) return;
-            // マイクは起動に1秒前後かかることがあり、PC の音は何も鳴っていない間データが来ない。
-            // 音声トラックは常に t=0 から隙間なく並べ、映像クロックより遅れた分は無音で埋めて同期を保つ。
-            var chunk = BytesToTime(pcm.Length, track.Format);
-            var gap = _clock.Elapsed - chunk - BytesToTime(track.Writer.DataBytes, track.Format);
-            if (gap > AudioGapTolerance) WriteSilence(track, gap);
-            track.Writer.Write(pcm);
+            if (track.Closed || track.Failed) return;
+            try
+            {
+                WriteAudio(track, pcm);
+            }
+            catch (Exception ex)
+            {
+                // 収録スレッドへ例外を返すとプロセスごと落ちる。この入力は止め、録画も止めてもらう。
+                track.Failed = true;
+                try { track.Writer.Dispose(); } catch { }
+                Fail(ex);
+            }
         }
+    }
+
+    private void WriteAudio(AudioTrackRecorder track, ReadOnlySpan<byte> pcm)
+    {
+        // マイクは起動に1秒前後かかることがあり、PC の音は何も鳴っていない間データが来ない。
+        // 音声トラックは常に t=0 から隙間なく並べ、映像クロックより遅れた分は無音で埋めて同期を保つ。
+        var chunk = BytesToTime(pcm.Length, track.Format);
+        var gap = _clock.Elapsed - chunk - BytesToTime(track.Writer.DataBytes, track.Format);
+        if (gap > AudioGapTolerance) WriteSilence(track, gap);
+        track.Writer.Write(pcm);
     }
 
     private static void WriteSilence(AudioTrackRecorder track, TimeSpan length)
@@ -204,11 +254,35 @@ public sealed class RecordingPipeline : IDisposable
 
     private void PacerLoop()
     {
+        try
+        {
+            RunPacer();
+        }
+        catch (Exception ex)
+        {
+            // GPU ドライバのエラー・ディスク満杯など。別スレッドの例外はプロセスごと落とすため、ここで受け止めて止めてもらう。
+            Fail(ex);
+        }
+    }
+
+    private void RunPacer()
+    {
         var work = new byte[_stride * _size.Height];
         var frameDuration = TimeSpan.FromSeconds(1.0 / Fps);
+        long nextSpaceCheck = 0;
 
         while (_running)
         {
+            if (Environment.TickCount64 >= nextSpaceCheck)
+            {
+                nextSpaceCheck = Environment.TickCount64 + (long)FreeSpaceCheckInterval.TotalMilliseconds;
+                if (_freeSpace(_outputPath) is { } free && free < MinimumFreeBytesWhileRecording)
+                {
+                    Fail(new LowDiskSpaceException("ディスクの空き容量が少なくなったため、録画を止めました。"));
+                    return;
+                }
+            }
+
             if (_state != RecordingState.Recording || !_clock.IsRunning)
             {
                 Thread.Sleep(5);
@@ -237,6 +311,26 @@ public sealed class RecordingPipeline : IDisposable
         }
     }
 
+    private void Fail(Exception ex)
+    {
+        if (Interlocked.CompareExchange(ref _fault, ex, null) is not null) return;
+        Faulted?.Invoke(this, ex);
+    }
+
+    /// <summary>出力先のドライブの空き容量。ネットワークパスなどで分からなければ null。</summary>
+    private static long? DriveFreeSpace(string path)
+    {
+        try
+        {
+            var root = Path.GetPathRoot(Path.GetFullPath(path));
+            return string.IsNullOrEmpty(root) ? null : new DriveInfo(root).AvailableFreeSpace;
+        }
+        catch (Exception)
+        {
+            return null;
+        }
+    }
+
     /// <summary>フレーム境界の時刻。整数ティックで計算し、隣接フレームの端点を厳密に一致させる。</summary>
     private static TimeSpan FrameTime(long frameIndex) => TimeSpan.FromTicks(frameIndex * TimeSpan.TicksPerSecond / Fps);
 
@@ -248,7 +342,11 @@ public sealed class RecordingPipeline : IDisposable
         }
         _encoder.Dispose();
         _capturer.Dispose();
-        foreach (var track in _audioTracks) lock (track) track.Writer.Dispose();
+        foreach (var track in _audioTracks)
+            lock (track)
+            {
+                try { track.Writer.Dispose(); } catch { /* 破棄時は握りつぶす */ }
+            }
         foreach (var input in _audioInputs) input.Capturer.Dispose();
     }
 
@@ -259,5 +357,10 @@ public sealed class RecordingPipeline : IDisposable
         public AudioFormat Format => Input.Capturer.Format;
         public WavFileWriter Writer { get; } = new(path, input.Capturer.Format);
         public bool Closed => !Writer.IsOpen;
+        /// <summary>書き込みに失敗した。以後は書かず、録画結果にも含めない。</summary>
+        public bool Failed { get; set; }
     }
 }
+
+/// <summary>ディスクの空き容量が足りず、録画を始められない・続けられない。<see cref="Exception.Message"/> はそのまま画面に出せる。</summary>
+public sealed class LowDiskSpaceException(string message) : IOException(message);
