@@ -52,7 +52,7 @@
 |---|---|---|
 | 言語 / ランタイム | C# / .NET 10 (LTS) | .NET 8 は 2026-11-10 でサポート終了のため .NET 10 を採用（2028-11 まで）※2026-09-24 移行 |
 | UI | WPF | WinUI 3 より配布と単一exe化が容易。Electron は不可（配布サイズが原則1と矛盾） |
-| 画面キャプチャ | `Windows.Graphics.Capture` (Windows App SDK / CsWin32) | ウィンドウ・モニタ・領域を単一APIで扱える。Windows 10 1903以降 |
+| 画面キャプチャ | `Windows.Graphics.Capture` (Windows App SDK / CsWin32) | ウィンドウ・モニタ・領域を単一APIで扱える。Windows 10 1903以降（アプリの下限は、録画バーを映り込ませない `WDA_EXCLUDEFROMCAPTURE` が使える 2004 以降） |
 | 収録エンコード | Media Foundation SinkWriter (H.264) | ハードウェアエンコーダ（NVENC/QSV/AMF）を自動利用。外部バイナリ不要でリアルタイム性が確実 |
 | 書き出しエンコード | ffmpeg（別実行ファイル）。配布は **ffmpeg なし / LGPL 版同梱 / GPL 版同梱**の3通り | libx264（GPL 版）なら画質基準（CRF）・2パスが使え、同じ容量で GPU エンコーダより約5dB、Windows 標準より約10dB きれい（実測）。libx264 が無い ffmpeg では GPU / Windows 標準のエンコーダで書き出す ※2026-09-23 変更 |
 | 配布形態 | 単一exe（self-contained, ReadyToRun）+ ffmpeg同梱のポータブルzip | インストーラは後回し |

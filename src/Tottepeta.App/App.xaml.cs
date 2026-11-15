@@ -25,6 +25,8 @@ public partial class App : Application
             Log.Error("未処理の例外（アプリを終了します）", args.ExceptionObject as Exception);
 
         base.OnStartup(e);
+        Log.Info($"起動 {AppVersion.Display}（Windows {Environment.OSVersion.Version}）");
+        WarnIfOldWindows();
         try
         {
             _services = new AppServices();
@@ -39,6 +41,18 @@ public partial class App : Application
             Shutdown(1);
         }
     }
+
+    /// <summary>録画バーと赤枠を映像に映り込ませない仕組み（WDA_EXCLUDEFROMCAPTURE）は Windows 10 2004 から。それより前は知らせて続ける。</summary>
+    private static void WarnIfOldWindows()
+    {
+        if (Environment.OSVersion.Version.Build >= MinimumWindowsBuild) return;
+        MessageBox.Show(
+            "この Windows では、録画中の操作バーと録画範囲の赤枠が映像に映り込みます。\nWindows 10 バージョン 2004 以降へ更新してください。",
+            "Tottepeta", MessageBoxButton.OK, MessageBoxImage.Warning);
+    }
+
+    /// <summary>Windows 10 2004。</summary>
+    private const int MinimumWindowsBuild = 19041;
 
     /// <summary>
     /// 画面の処理で受け止め損ねた例外。記録して知らせ、アプリは続ける（落とすと録画や編集中の内容が失われる）。
