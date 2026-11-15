@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Text.Json;
+using Tottepeta.Core.Diagnostics;
 using Tottepeta.Core.Export;
 
 namespace Tottepeta.Windows.Export;
@@ -39,7 +40,7 @@ public sealed class FfmpegProbe
                 }
                 catch (Exception e) when (e is IOException or InvalidOperationException or System.ComponentModel.Win32Exception)
                 {
-                    Debug.WriteLine(e);
+                    Log.Error($"ffmpeg の機能を確かめられませんでした：{path}", e);
                     continue;
                 }
             }
@@ -49,9 +50,14 @@ public sealed class FfmpegProbe
         }
         SaveCache(cache);
 
-        return probed.FirstOrDefault(c => c.CanExport && c.Encoder == VideoEncoder.X264)
+        var selected = probed.FirstOrDefault(c => c.CanExport && c.Encoder == VideoEncoder.X264)
             ?? probed.FirstOrDefault(c => c.CanExport)
             ?? probed.FirstOrDefault();
+        // 書き出しに失敗したとき、どの ffmpeg・エンコーダだったかを追えるようにする。
+        Log.Info(selected is null
+            ? "ffmpeg が見つかりません"
+            : $"ffmpeg：{selected.Path}（{selected.VersionText}）エンコーダ {selected.Encoder?.ToString() ?? "なし"}、書き出し{(selected.CanExport ? "可" : "不可")}");
+        return selected;
     }
 
     public static async Task<FfmpegCapabilities> ProbeAsync(string path, bool bundled, CancellationToken ct)

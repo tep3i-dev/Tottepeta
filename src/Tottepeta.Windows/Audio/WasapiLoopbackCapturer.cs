@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using Tottepeta.Core.Diagnostics;
 using System.Runtime.InteropServices;
 using Tottepeta.Core.Recording;
 using Tottepeta.Windows.Interop;
@@ -104,7 +105,7 @@ public sealed class WasapiLoopbackCapturer : IAudioCapturer
         catch (Exception ex)
         {
             // 出力デバイスが無い・抜かれた等。PC の音なしで録画は続ける。
-            Debug.WriteLine(ex);
+            Log.Error("PC の音の取り込みが止まりました（PC の音なしで録画を続けます）", ex);
         }
         finally
         {
@@ -125,7 +126,7 @@ public sealed class WasapiLoopbackCapturer : IAudioCapturer
             catch (Exception ex)
             {
                 // 古い Windows ではプロセス単位のループバックが無い。
-                Debug.WriteLine(ex);
+                Log.Info($"プロセス単位のループバックが使えないため、既定の出力デバイスから取り込みます：{ex.Message}");
             }
         }
         processLoopback = false;

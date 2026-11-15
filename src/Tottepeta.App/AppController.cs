@@ -2,6 +2,7 @@ using System.Windows;
 using Tottepeta.App.Services;
 using Tottepeta.App.Views;
 using Tottepeta.Core.Capture;
+using Tottepeta.Core.Diagnostics;
 using Tottepeta.Core.Recording;
 using Tottepeta.Windows.Shell;
 
@@ -131,7 +132,7 @@ public sealed class AppController
 
     public static void ShowError(string message, Exception? ex = null)
     {
-        System.Diagnostics.Debug.WriteLine(ex);
+        Log.Error(message, ex);
         MessageBox.Show(message, "Tottepeta", MessageBoxButton.OK, MessageBoxImage.Warning);
     }
 }

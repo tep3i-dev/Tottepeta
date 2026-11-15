@@ -149,9 +149,10 @@ public sealed class FfmpegExportTranscoder : IExportTranscoder, IExportAnalyzer
 
         if (process.ExitCode != 0)
         {
-            string diag;
-            lock (stderrTail) diag = string.Join(Environment.NewLine, stderrTail);
-            throw new ExportFailedException("書き出しに失敗しました。", diag);
+            string[] tail;
+            lock (stderrTail) tail = [.. stderrTail];
+            string diag = $"ffmpeg {string.Join(' ', args)}{Environment.NewLine}終了コード {process.ExitCode}{Environment.NewLine}{string.Join(Environment.NewLine, tail)}";
+            throw new ExportFailedException("書き出しに失敗しました。", diag) { Reason = ExportFailedException.PickReason(tail) };
         }
     }
 
