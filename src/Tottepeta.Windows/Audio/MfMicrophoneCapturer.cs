@@ -61,24 +61,31 @@ public sealed class MfMicrophoneCapturer : IAudioCapturer
         _thread.Start();
     }
 
-    private unsafe void ReadLoop(AudioDataHandler onData)
+    private void ReadLoop(AudioDataHandler onData)
+    {
+        try
+        {
+            ReadSamples(onData);
+        }
+        catch (Exception ex)
+        {
+            // デバイスが抜かれた等。別スレッドの例外はプロセスごと落とすため、ここで止めて音声なしで録画は続ける。
+            System.Diagnostics.Debug.WriteLine(ex);
+        }
+    }
+
+    private unsafe void ReadSamples(AudioDataHandler onData)
     {
         var reader = _reader!;
         while (_running)
         {
-            IMFSample? sample;
-            SourceReaderFlag flags;
-            try
+            var sample = reader.ReadSample(SourceReaderIndex.FirstAudioStream, SourceReaderControlFlag.None, out _, out var flags, out _);
+
+            if ((flags & (SourceReaderFlag.EndOfStream | SourceReaderFlag.Error)) != 0)
             {
-                sample = reader.ReadSample(SourceReaderIndex.FirstAudioStream, SourceReaderControlFlag.None, out _, out flags, out _);
-            }
-            catch
-            {
-                // デバイスが抜かれた等。音声なしで録画は続ける。
+                sample?.Dispose();
                 return;
             }
-
-            if ((flags & (SourceReaderFlag.EndOfStream | SourceReaderFlag.Error)) != 0) return;
             if (sample is null) continue;
 
             using (sample)

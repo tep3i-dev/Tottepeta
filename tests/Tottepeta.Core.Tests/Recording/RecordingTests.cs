@@ -143,6 +143,79 @@ public class RecordingPipelineTests
         Assert.InRange(result.Duration.TotalSeconds, 2.0, 2.1);
     }
 
+    private sealed class FailingEncoder(int failAt) : IRecordingEncoder
+    {
+        public int Written;
+        public TimeSpan End;
+        public bool Closed;
+        public void Open(string outputPath, RecordingFormat format) { }
+        public void WriteVideoFrame(ReadOnlySpan<byte> bgra, int stride, TimeSpan ts, TimeSpan dur)
+        {
+            if (Written == failAt) throw new IOException("disk full");
+            Written++;
+            End = ts + dur;
+        }
+        public void Close() => Closed = true;
+        public void Dispose() { }
+    }
+
+    private static readonly CaptureTarget AnyMonitor = new CaptureTarget.Monitor(1, new PixelRect(0, 0, 33, 21), "m");
+
+    [Fact]
+    public void WriteFailure_OnPacerThread_IsReportedAndStopKeepsWhatWasRecorded()
+    {
+        var now = TimeSpan.Zero;
+        var capturer = new FakeCapturer();
+        var encoder = new FailingEncoder(failAt: 3);
+        using var pipeline = new RecordingPipeline(capturer, encoder, clock: new RecordingClock(() => now), freeSpace: _ => null);
+        using var faulted = new ManualResetEventSlim();
+        pipeline.Faulted += (_, _) => faulted.Set();
+
+        pipeline.Start(AnyMonitor, "out.mp4");
+        capturer.Emit(1);
+        for (int i = 1; i <= 5 && !faulted.IsSet; i++)
+        {
+            now = TimeSpan.FromSeconds(i / 24.0);
+            Thread.Sleep(20);
+        }
+
+        Assert.True(faulted.Wait(TimeSpan.FromSeconds(5)));
+        Assert.IsType<IOException>(pipeline.Fault);
+        var result = pipeline.Stop();
+        Assert.True(encoder.Closed);
+        Assert.Equal(3, encoder.Written);
+        Assert.Equal(encoder.End, result.Duration); // 書けたフレームの終端まで。失敗したフレームは含めない
+    }
+
+    [Fact]
+    public void Start_RefusesWhenDiskIsAlmostFull()
+    {
+        var capturer = new FakeCapturer();
+        using var pipeline = new RecordingPipeline(capturer, new FakeEncoder(), freeSpace: _ => RecordingPipeline.MinimumFreeBytesToStart - 1);
+
+        Assert.Throws<LowDiskSpaceException>(() => pipeline.Start(AnyMonitor, "out.mp4"));
+        Assert.Null(capturer.Handler); // キャプチャを起動しない
+        Assert.Equal(RecordingState.Idle, pipeline.State);
+    }
+
+    [Fact]
+    public void RunningOutOfDiskSpace_StopsRecording()
+    {
+        long free = long.MaxValue;
+        var capturer = new FakeCapturer();
+        using var pipeline = new RecordingPipeline(capturer, new FakeEncoder(), freeSpace: _ => Interlocked.Read(ref free));
+        using var faulted = new ManualResetEventSlim();
+        pipeline.Faulted += (_, _) => faulted.Set();
+
+        pipeline.Start(AnyMonitor, "out.mp4");
+        capturer.Emit(1);
+        Interlocked.Exchange(ref free, RecordingPipeline.MinimumFreeBytesWhileRecording - 1);
+
+        Assert.True(faulted.Wait(TimeSpan.FromSeconds(5)));
+        Assert.IsType<LowDiskSpaceException>(pipeline.Fault);
+        pipeline.Stop();
+    }
+
     private sealed class FakeAudio : IAudioCapturer
     {
         public AudioDataHandler? Handler;

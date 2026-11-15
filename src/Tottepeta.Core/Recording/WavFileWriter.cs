@@ -31,9 +31,16 @@ public sealed class WavFileWriter : IDisposable
     public void Dispose()
     {
         if (!_stream.CanWrite) return;
-        _stream.Position = 0;
-        WriteHeader();
-        _stream.Dispose();
+        try
+        {
+            _stream.Position = 0;
+            WriteHeader();
+        }
+        finally
+        {
+            // ヘッダを書き戻せなくて（ディスク満杯など）もファイルは閉じる。
+            _stream.Dispose();
+        }
     }
 
     private void WriteHeader()

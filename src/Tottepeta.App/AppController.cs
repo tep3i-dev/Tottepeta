@@ -86,7 +86,7 @@ public sealed class AppController
         catch (Exception ex)
         {
             session?.Pipeline.Dispose();
-            ShowError("録画を開始できませんでした。", ex);
+            ShowError(ex is LowDiskSpaceException ? ex.Message : "録画を開始できませんでした。", ex);
             ShowLauncher();
             return;
         }
