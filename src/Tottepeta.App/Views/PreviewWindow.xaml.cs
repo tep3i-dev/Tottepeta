@@ -318,34 +318,34 @@ public partial class PreviewWindow : Window
         if (dialog.ShowDialog(this) != true) return;
 
         string output = dialog.FileName;
-        _services.Settings.LastSaveFolder = Path.GetDirectoryName(output);
-        _services.Settings.Save();
-
-        var transcoder = await _services.CreateTranscoderAsync();
-        if (transcoder is null)
-        {
-            AppController.ShowError(FfmpegNotice.For(await _services.Ffmpeg) ?? "書き出しに必要な ffmpeg が見つかりません。");
-            return;
-        }
-
-        // 書き出しと解析を同時に走らせると両方遅くなるので、解析は止める。
-        _analysisDelay.Stop();
-        _analysisCts?.Cancel();
-        _exportCts = new CancellationTokenSource();
-        ExportTitle.Text = $"「{_vm.Selected.Name}」で書き出し中…";
-        ExportProgress.Value = 0;
-        ExportPercent.Text = "0%";
-        ExportingPanel.Visibility = Visibility.Visible;
-        var progress = new Progress<double>(p =>
-        {
-            // 画質基準で上限を超え、2パスで作り直し始めると進捗が戻る。
-            if (p + 0.2 < ExportProgress.Value) ExportTitle.Text = "容量の上限に収まるよう調整しています…";
-            ExportProgress.Value = p;
-            ExportPercent.Text = $"{(int)(p * 100)}%";
-        });
-
         try
         {
+            _services.Settings.LastSaveFolder = Path.GetDirectoryName(output);
+            _services.Settings.Save();
+
+            var transcoder = await _services.CreateTranscoderAsync();
+            if (transcoder is null)
+            {
+                AppController.ShowError(FfmpegNotice.For(await _services.Ffmpeg) ?? "書き出しに必要な ffmpeg が見つかりません。");
+                return;
+            }
+
+            // 書き出しと解析を同時に走らせると両方遅くなるので、解析は止める。
+            _analysisDelay.Stop();
+            _analysisCts?.Cancel();
+            _exportCts = new CancellationTokenSource();
+            ExportTitle.Text = $"「{_vm.Selected.Name}」で書き出し中…";
+            ExportProgress.Value = 0;
+            ExportPercent.Text = "0%";
+            ExportingPanel.Visibility = Visibility.Visible;
+            var progress = new Progress<double>(p =>
+            {
+                // 画質基準で上限を超え、2パスで作り直し始めると進捗が戻る。
+                if (p + 0.2 < ExportProgress.Value) ExportTitle.Text = "容量の上限に収まるよう調整しています…";
+                ExportProgress.Value = p;
+                ExportPercent.Text = $"{(int)(p * 100)}%";
+            });
+
             var cursor = _vm.IncludeCursor ? _recording.Cursor : null;
             var request = new ExportRequest(_recording.TempFilePath, _recording.VideoSize, _vm.SelectedAudioPaths, output, _vm.Trim, plan, cursor, _vm.Crop);
             await transcoder.ExportAsync(request, progress, _exportCts.Token);
