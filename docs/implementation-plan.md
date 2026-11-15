@@ -96,10 +96,10 @@ UI結合前にテストで固めておく価値が高い。
       （self-contained exe から MSIX なしで WinRT API を呼べるか、が最大の懸念点）
 - [x] Media Foundation SinkWriter でH.264ハードウェアエンコード（NVENC/QSV/AMF）が可能な環境かを判定するコードを書く
 - [x] 上記2つを繋ぎ、キャプチャ→SinkWriter→MP4ファイル保存が最小構成で通ることを確認
-- [ ] ffmpeg (LGPL shared build) の入手元を確定し、`-pix_fmt yuv420p -movflags +faststart` でのCRFエンコードをコマンドラインで検証
-      — コマンドの検証は済み（faststart で moov が先頭）。入手元は §5.2-1 で要判断
-- [ ] `CF_HDROP` でのクリップボードファイルコピーをコンソールから検証（Explorer / Teams / Outlook 貼付確認）
-      — CF_HDROP 格納は確認済み。Explorer / Teams / Outlook への実貼り付けは手動確認待ち
+- [x] ffmpeg (LGPL shared build) の入手元を確定し、`-pix_fmt yuv420p -movflags +faststart` でのCRFエンコードをコマンドラインで検証
+      — コマンドの検証は済み（faststart で moov が先頭）。入手元は §5.2-1 / -12 で確定：自前でビルドした LGPL 版・GPL 版を `ffmpeg-deps-*` リリースから同梱し、版は `build/ffmpeg/deps.json` で固定
+- [x] `CF_HDROP` でのクリップボードファイルコピーをコンソールから検証（Explorer / Teams / Outlook 貼付確認）
+      — CF_HDROP 格納は確認済み。Explorer / Teams / Outlook への実貼り付けは §6 受け入れ基準の手動確認に移した（§5.3）
 
 ### M1：キャプチャ基盤
 
@@ -146,8 +146,8 @@ UI結合前にテストで固めておく価値が高い。
       — 描画は単体テスト済み。録画上の見た目は手動確認待ち
 - [x] `IHardwareEncoderProbe` によるlibx264自動フォールバック（`-preset veryfast`、UI表示なし）
       — HW 判定は実装済み（AMDh264Encoder を検出）。Stage1 の代替は MF 標準ソフトウェアエンコーダ（§5.2-4）
-- [ ] ポータブルzipビルド（単一exe + 隣接ffmpeg + ライセンス表記ファイル）
-      — `build/package.ps1` は完成。同梱 ffmpeg が未確定（§5.2-1）
+- [x] ポータブルzipビルド（単一exe + 隣接ffmpeg + ライセンス表記ファイル）
+      — `build/package.ps1` と `release` ワークフローで 3 通り（ffmpeg なし / LGPL / GPL）を作る。v0.1.0 の下書きのリリースに zip・インストーラーが揃っている（§5.2-12）
 - [ ] 非機能要件の実測（起動2秒以内、CPU使用率、管理者権限不要の確認）
       — 起動 初回1.8s / 2回目以降0.5s、録画中 CPU 2.5%（3440×1440）、asInvoker・レジストリ不使用・通信なし。標準ユーザーでの確認は手動
 
@@ -246,7 +246,7 @@ UI結合前にテストで固めておく価値が高い。
    - **音声**：AAC、メール用 64/96kbps・標準 96/128kbps・高画質 96/160kbps（モノラル / ステレオ）
 
 12. **ffmpeg の同梱を3通りに（2026-09-23 指示）**：GitHub Releases で「ffmpeg なし / LGPL 版同梱 / GPL 版同梱」×「ポータブル zip / インストーラー」を配る。アプリの exe は共通。
-   - **機能の確認**（`FfmpegProbe`）：同梱 → 環境変数 `TOTTEPETA_FFMPEG` → PATH の順に探し、`-encoders` / `-filters` / `-h full` の出力で libx264・GPU / MF エンコーダ・必要なフィルタ・`-stats_enc_post`（6.1 以降）を確かめる。GPU のエンコーダは一覧に載っていても GPU が無ければ使えないため、生の映像 3 フレームの試し書きで確かめる（手元では NVENC / QSV が一覧にあるが試し書きで除外された）。結果はパス・大きさ・更新日時をキーに `%LOCALAPPDATA%\Tottepeta\ffmpeg-probe.json` に保存（初回 0.9 秒、2回目 27ms）
+   - **機能の確認**（`FfmpegProbe`）：同梱 → 環境変数 `TOTTEPETA_FFMPEG` → PATH の順に探し、`-encoders` / `-filters` / `-h full` の出力で libx264・GPU / MF エンコーダ・必要なフィルタ・`-stats_enc_post`（6.1 以降）を確かめる。GPU のエンコーダは一覧に載っていても GPU が無ければ使えないため、生の映像 3 フレームの試し書きで確かめる。試し書きは書き出しと同じ引数（プリセット・画質指定・色の記録）で行い、ドライバや GPU の世代が受け付けない設定のエンコーダも外す（M6。手元では NVENC / QSV が一覧にあるが試し書きで除外された）。結果はパス・大きさ・更新日時（と確かめ方の版）をキーに `%LOCALAPPDATA%\Tottepeta\ffmpeg-probe.json` に保存（初回 0.9 秒、2回目 27ms）
    - **選び方**：libx264 のある ffmpeg を最優先（同梱が LGPL 版でも、ユーザーが GPL 版を入れていればそちらを使う）。無ければ NVENC → QSV → AMF → MF の順
    - **知らせ方**（`FfmpegNotice`）：書き出せないときは保存時に理由と対処（同梱版の案内、`winget install Gyan.FFmpeg`）を出して止める。libx264 が無い・予想サイズが出ない（古い ffmpeg）ときはトリム画面に控えめな帯を出し、書き出しは続けられる
    - **libx264 以外の書き出し**：画質は「CRF 相当の段階」で扱い、エンコーダごとに読み替える（`EncoderSettings`）。2パスが無いため、上限に収めるには見積もりから画質の段階を下げる（1パスのビットレート指定は内容次第で HW 約 2 倍、MF 6〜9 倍外れるため使わない）。書き出し後に超えていれば実測との比から段数を足して最大 3 回作り直す。段階 38 を超えるなら「長すぎます」
@@ -255,7 +255,7 @@ UI結合前にテストで固めておく価値が高い。
    - **実機確認**：AMF・MF とも 60 秒は画質基準のまま、5 分・メール用は段階 36〜38 に下げて 8.2〜8.3MB（上限 10MB）に収まった。予想サイズの解析は同じエンコーダで行う
    - **同梱する ffmpeg**：`build/ffmpeg/build.sh`（Ubuntu + mingw-w64 のクロスビルド、静的リンク）で、書き出しに使う機能だけを有効にする（`--disable-everything --disable-autodetect`、`--enable-nonfree` は使わない）。LGPL 版は MF / AMF / NVENC / QSV、GPL 版はさらに libx264。版は `build/ffmpeg/versions.env` で固定（ffmpeg 8.1.3、x264 stable、nv-codec-headers n12.1.14.0 = NVIDIA ドライバ 531 以降、AMF v1.5.2、libvpl v2.17.0）
    - **ワークフロー**：`ffmpeg-deps`（手動実行）で2通りをビルドし、Windows で機能を確かめてから、zip とソース一式（ffmpeg の tarball、部品の git アーカイブ、ビルドスクリプト）を `ffmpeg-deps-*` リリースに置く。`release`（`v*` タグ）はテスト → 1度だけ publish → 3通りを zip とインストーラー（Inno Setup、管理者権限なし）にして、同梱した ffmpeg のソースと SHA256SUMS を添えて下書きのリリースを作る。同梱する ffmpeg は `build/ffmpeg/deps.json` の SHA256 で照合する
-   - **未確認**：ffmpeg のクロスビルドと両ワークフロー、インストーラーは手元で実行していない（WSL は別用途の環境しか無く、Inno Setup も無いため）。初回は GitHub 上で実行して確かめる。コード署名はまだ無い（SmartScreen の警告が出る）
+   - **確認状況**：ffmpeg のクロスビルドと両ワークフローは GitHub 上で成功した（`ffmpeg-deps` は 2026-09-23 に `ffmpeg-deps-8.1.3-r5` を作成、`release` は 2026-11-07 に v0.1.0 で成功）。v0.1.0 の下書きのリリースに、zip 3 通り・インストーラー 3 通り・同梱した ffmpeg のソース 2 通り・SHA256SUMS が揃っている。インストーラーを実際に入れての動作確認はまだ。コード署名はまだ無い（SmartScreen の警告が出る）
 
 
 ### 5.3 `dev` ブランチの M0 記録との統合（2026-09-24）
@@ -382,10 +382,13 @@ UI結合前にテストで固めておく価値が高い。
 - [ ] 上記の出力で、12ptの本文テキストが判読できる（滲み・ブロックノイズが出ていない）
       — 合成素材では判読可。実スライドでの確認は手動
 - [ ] 出力MP4をPowerPointに挿入して再生できる
+      — 手動確認待ち（コードからは判断できない）
 - [ ] 出力MP4をTeamsとOutlookに貼付できる
+      — 手動確認待ち（コードからは判断できない）
 - [ ] 完了画面の「コピー」後、エクスプローラでCtrl+Vするとファイルが複製される
       — E2E で CF_HDROP 格納を確認。Explorer での貼り付けは手動
 - [ ] 管理者権限のない標準ユーザーアカウントで、インストールなしに起動・録画・書き出しができる
+      — asInvoker・レジストリ不使用・書き込みは %LOCALAPPDATA% と保存先だけ（M5 の非機能要件の実測）。標準ユーザーでの実行は手動確認待ち
 - [x] 録画開始までの操作が3クリック以内
 - [x] アプリ内に設定画面が存在しない
 
