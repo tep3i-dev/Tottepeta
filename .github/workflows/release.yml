@@ -73,7 +73,9 @@ jobs:
           # 同梱した ffmpeg のソース（GPL / LGPL のソース提供）。同梱版と同じリリースに置く。
           Copy-Item deps/ffmpeg-lgpl-sources.tar, deps/ffmpeg-gpl-sources.tar dist
           Push-Location dist
-          Get-ChildItem -File | ForEach-Object { "{0}  {1}" -f (Get-FileHash $_ -Algorithm SHA256).Hash.ToLowerInvariant(), $_.Name } | Set-Content SHA256SUMS.txt
+          # 改行は LF にする（Set-Content の CRLF だと sha256sum -c がファイル名に CR が付いたものとして読み、照合に失敗する）。
+          $sums = Get-ChildItem -File | ForEach-Object { "{0}  {1}`n" -f (Get-FileHash $_ -Algorithm SHA256).Hash.ToLowerInvariant(), $_.Name }
+          [IO.File]::WriteAllText((Join-Path $PWD 'SHA256SUMS.txt'), -join $sums)
           Pop-Location
           Get-ChildItem dist | Format-Table Name, Length
 
