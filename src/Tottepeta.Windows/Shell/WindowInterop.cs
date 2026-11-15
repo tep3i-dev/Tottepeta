@@ -14,6 +14,7 @@ public static class WindowInterop
     private const int WS_EX_TOOLWINDOW = 0x00000080;
     private const uint MOD_CONTROL = 0x0002;
     private const uint MOD_SHIFT = 0x0004;
+    private const uint MOD_ALT = 0x0001;
     private const uint MOD_NOREPEAT = 0x4000;
     public const int WM_HOTKEY = 0x0312;
 
@@ -37,9 +38,12 @@ public static class WindowInterop
     /// <summary>自分のウィンドウを録画に映り込ませない。</summary>
     public static bool ExcludeFromCapture(nint hwnd) => Native.SetWindowDisplayAffinity(hwnd, Native.WDA_EXCLUDEFROMCAPTURE);
 
-    /// <summary>Ctrl+Shift+&lt;key&gt; のグローバルホットキー。ほかのアプリが使用中なら false（黙って諦める）。</summary>
-    public static bool RegisterCtrlShiftHotKey(nint hwnd, int id, char key) =>
-        RegisterHotKey(hwnd, id, MOD_CONTROL | MOD_SHIFT | MOD_NOREPEAT, char.ToUpperInvariant(key));
+    /// <summary>
+    /// Ctrl+Shift+Alt+&lt;key&gt; のグローバルホットキー。ほかのアプリが使用中なら false。
+    /// Ctrl+Shift+&lt;key&gt; は「名前を付けて保存」やコマンドパレットと重なり、録画中にそのアプリで使えなくなるため Alt も足す。
+    /// </summary>
+    public static bool RegisterCtrlShiftAltHotKey(nint hwnd, int id, char key) =>
+        RegisterHotKey(hwnd, id, MOD_CONTROL | MOD_SHIFT | MOD_ALT | MOD_NOREPEAT, char.ToUpperInvariant(key));
 
     public static void UnregisterHotKeyId(nint hwnd, int id) => UnregisterHotKey(hwnd, id);
 

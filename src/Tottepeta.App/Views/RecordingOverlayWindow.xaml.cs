@@ -80,10 +80,10 @@ public partial class RecordingOverlayWindow : Window
     /// </summary>
     private static void RegisterHotKey(nint hwnd, int id, char key, FrameworkElement button)
     {
-        if (WindowInterop.RegisterCtrlShiftHotKey(hwnd, id, key)) return;
-        Log.Info($"ホットキー Ctrl+Shift+{key} を登録できませんでした（他のアプリが使用中）");
+        if (WindowInterop.RegisterCtrlShiftAltHotKey(hwnd, id, key)) return;
+        Log.Info($"ホットキー Ctrl+Shift+Alt+{key} を登録できませんでした（他のアプリが使用中）");
         string label = ((string)button.ToolTip).Split(" (")[0];
-        button.ToolTip = $"{label}（Ctrl+Shift+{key} は他のアプリが使っているため使えません）";
+        button.ToolTip = $"{label}（Ctrl+Shift+Alt+{key} は他のアプリが使っているため使えません）";
     }
 
     private nint WndProc(nint hwnd, int msg, nint wParam, nint lParam, ref bool handled)
