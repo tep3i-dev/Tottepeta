@@ -18,6 +18,33 @@ public sealed class TempRecordingStore
         return Path.Combine(RootDirectory, $"{DateTime.Now:yyyyMMdd-HHmmss}-{Guid.NewGuid().ToString("N")[..8]}.mp4");
     }
 
+    /// <summary>
+    /// 録画 1 回分の中間ファイル（映像と、同じ名前で始まる入力ごとの WAV）を削除する。保存せずに閉じた・書き出しが済んだ録画に使う。
+    /// この置き場の外のファイルは消さない。使用中などで消せないものは <see cref="CleanupExpired"/> に任せる。
+    /// </summary>
+    /// <returns>削除できたファイルの数。</returns>
+    public int Delete(RecordingResult recording)
+    {
+        string video = Path.GetFullPath(recording.TempFilePath);
+        if (!string.Equals(Path.GetDirectoryName(video), Path.GetFullPath(RootDirectory).TrimEnd(Path.DirectorySeparatorChar), StringComparison.OrdinalIgnoreCase)
+            || !Directory.Exists(RootDirectory))
+            return 0;
+
+        int deleted = 0;
+        // 書けずに録画結果から外した音声の WAV も残さないよう、録画の名前（拡張子の前）で探す。
+        foreach (var file in Directory.EnumerateFiles(RootDirectory, Path.GetFileNameWithoutExtension(video) + ".*"))
+        {
+            try
+            {
+                File.Delete(file);
+                deleted++;
+            }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
+        }
+        return deleted;
+    }
+
     /// <summary>保持期間を過ぎた中間ファイルを削除する。使用中などで消せないものは無視する。</summary>
     public int CleanupExpired(DateTime utcNow)
     {

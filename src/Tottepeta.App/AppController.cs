@@ -112,8 +112,18 @@ public sealed class AppController
     private void ShowPreview(RecordingResult result)
     {
         var preview = new PreviewWindow(_services, result);
-        preview.Exported += (_, path) => ShowCompletion(path);
-        preview.Discarded += (_, _) => ShowLauncher();
+        // 書き出した後・保存せずに閉じた後は、録画をやり直す画面が無いので中間ファイルはその場で消す
+        // （数 GB になることがある）。消せなかったものは終了時の 24 時間超の掃除に任せる。
+        preview.Exported += (_, path) =>
+        {
+            _services.TempStore.Delete(result);
+            ShowCompletion(path);
+        };
+        preview.Discarded += (_, _) =>
+        {
+            _services.TempStore.Delete(result);
+            ShowLauncher();
+        };
         preview.Show();
         preview.Activate();
     }
