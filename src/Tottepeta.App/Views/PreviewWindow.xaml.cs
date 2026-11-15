@@ -9,6 +9,7 @@ using System.Windows.Threading;
 using Microsoft.Win32;
 using Tottepeta.App.Services;
 using Tottepeta.Core.Cursor;
+using Tottepeta.Core.Diagnostics;
 using Tottepeta.Core.Export;
 using Tottepeta.Core.Recording;
 
@@ -198,7 +199,7 @@ public partial class PreviewWindow : Window
         catch (Exception ex)
         {
             // 見積もれなくても書き出しはできる（予想サイズが「見積もり中」のまま）。
-            System.Diagnostics.Debug.WriteLine(ex);
+            Log.Error("予想サイズの見積もりに失敗", ex);
         }
         finally
         {
@@ -220,7 +221,7 @@ public partial class PreviewWindow : Window
             catch (Exception ex) when (ex is IOException or InvalidDataException or OperationCanceledException)
             {
                 // 読めなくてもメーターが出ないだけ。
-                System.Diagnostics.Debug.WriteLine(ex);
+                Log.Error($"音量の推移を読めませんでした：{track.Path}", ex);
             }
         }
     }
@@ -369,8 +370,12 @@ public partial class PreviewWindow : Window
         catch (Exception ex)
         {
             ExportingPanel.Visibility = Visibility.Collapsed;
-            System.Diagnostics.Debug.WriteLine((ex as ExportFailedException)?.Diagnostics);
-            AppController.ShowError("書き出しに失敗しました。保存先に書き込めるか、空き容量があるかを確認してください。", ex);
+            var failed = ex as ExportFailedException;
+            if (failed?.Diagnostics is { } diagnostics) Log.Error("ffmpeg の出力" + Environment.NewLine + diagnostics);
+            string message = "書き出しに失敗しました。保存先に書き込めるか、空き容量があるかを確認してください。";
+            if (failed?.Reason is { } reason) message += $"\n\nffmpeg のエラー：{reason}";
+            if (Log.FilePath is { } log) message += $"\n\n詳しい内容はログに記録しました：\n{log}";
+            AppController.ShowError(message, ex);
         }
         finally
         {

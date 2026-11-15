@@ -1,3 +1,4 @@
+using Tottepeta.Core.Diagnostics;
 using Tottepeta.Core.Recording;
 using Tottepeta.Windows.Encoding;
 using Vortice.MediaFoundation;
@@ -70,7 +71,7 @@ public sealed class MfMicrophoneCapturer : IAudioCapturer
         catch (Exception ex)
         {
             // デバイスが抜かれた等。別スレッドの例外はプロセスごと落とすため、ここで止めて音声なしで録画は続ける。
-            System.Diagnostics.Debug.WriteLine(ex);
+            Log.Error("マイクの読み取りが止まりました（音声なしで録画を続けます）", ex);
         }
     }
 
