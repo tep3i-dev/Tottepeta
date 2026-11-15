@@ -4,6 +4,7 @@ using System.Windows.Interop;
 using System.Windows.Threading;
 using Tottepeta.App.Services;
 using Tottepeta.Core.Capture;
+using Tottepeta.Core.Diagnostics;
 using Tottepeta.Core.Recording;
 using Tottepeta.Windows.Shell;
 
@@ -68,9 +69,21 @@ public partial class RecordingOverlayWindow : Window
         nint hwnd = this.Handle();
         // オーバーレイ自身は録画に映り込ませない（仕様§5.2）。
         WindowInterop.ExcludeFromCapture(hwnd);
-        WindowInterop.RegisterCtrlShiftHotKey(hwnd, HotKeyStop, 'S');
-        WindowInterop.RegisterCtrlShiftHotKey(hwnd, HotKeyPause, 'P');
+        RegisterHotKey(hwnd, HotKeyStop, 'S', StopButton);
+        RegisterHotKey(hwnd, HotKeyPause, 'P', PauseButton);
         HwndSource.FromHwnd(hwnd).AddHook(WndProc);
+    }
+
+    /// <summary>
+    /// 他のアプリが同じキーを使っていると登録できない。ダイアログは録画に映り込むので、
+    /// 録画に映らないこのバーのボタンの説明で知らせる。
+    /// </summary>
+    private static void RegisterHotKey(nint hwnd, int id, char key, FrameworkElement button)
+    {
+        if (WindowInterop.RegisterCtrlShiftHotKey(hwnd, id, key)) return;
+        Log.Info($"ホットキー Ctrl+Shift+{key} を登録できませんでした（他のアプリが使用中）");
+        string label = ((string)button.ToolTip).Split(" (")[0];
+        button.ToolTip = $"{label}（Ctrl+Shift+{key} は他のアプリが使っているため使えません）";
     }
 
     private nint WndProc(nint hwnd, int msg, nint wParam, nint lParam, ref bool handled)
