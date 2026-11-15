@@ -16,7 +16,7 @@
                        Margin="0,0,8,0" Visibility="Collapsed" />
             <Button x:Name="PauseButton" Style="{StaticResource BarIcon}" Content="&#xE769;" Click="OnPause" AutomationProperties.Name="一時停止"
                     ToolTip="一時停止 / 再開 (Ctrl+Shift+P)" Cursor="Hand" />
-            <Button Style="{StaticResource BarIcon}" Click="OnStop" AutomationProperties.Name="停止" ToolTip="停止 (Ctrl+Shift+S)" Margin="2,0,0,0" Cursor="Hand">
+            <Button x:Name="StopButton" Style="{StaticResource BarIcon}" Click="OnStop" AutomationProperties.Name="停止" ToolTip="停止 (Ctrl+Shift+S)" Margin="2,0,0,0" Cursor="Hand">
                 <Rectangle Width="12" Height="12" Fill="{StaticResource Record}" RadiusX="2" RadiusY="2" />
             </Button>
             <!-- 録音している入力ごとの音量。録音しない入力の行は出さない。 -->
