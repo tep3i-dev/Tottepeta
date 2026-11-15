@@ -57,6 +57,36 @@ public class TempRecordingStoreTests : IDisposable
     }
 
     [Fact]
+    public void Delete_RemovesVideoAndAllItsWavs_ButNotOtherRecordings()
+    {
+        var store = new TempRecordingStore(_dir);
+        var video = store.CreateSessionPath();
+        var other = store.CreateSessionPath();
+        string mic = RecordingPipeline.AudioTrackPath(video, AudioSource.Microphone);
+        string system = RecordingPipeline.AudioTrackPath(video, AudioSource.SystemAudio); // 録画結果から外れた WAV
+        foreach (var f in new[] { video, other, mic, system }) File.WriteAllText(f, "x");
+
+        var result = new RecordingResult(video, TimeSpan.FromSeconds(1), new PixelSize(2, 2), [new RecordedAudioTrack(AudioSource.Microphone, mic)]);
+        Assert.Equal(3, store.Delete(result));
+        Assert.False(File.Exists(video));
+        Assert.False(File.Exists(mic));
+        Assert.False(File.Exists(system));
+        Assert.True(File.Exists(other));
+    }
+
+    [Fact]
+    public void Delete_IgnoresFilesOutsideTheStore()
+    {
+        var store = new TempRecordingStore(_dir);
+        string outside = Path.Combine(_dir, "sub", "rec.mp4");
+        Directory.CreateDirectory(Path.GetDirectoryName(outside)!);
+        File.WriteAllText(outside, "x");
+
+        Assert.Equal(0, store.Delete(new RecordingResult(outside, TimeSpan.Zero, new PixelSize(2, 2), [])));
+        Assert.True(File.Exists(outside));
+    }
+
+    [Fact]
     public void CleanupExpired_MissingDirectory_IsNoop()
     {
         Assert.Equal(0, new TempRecordingStore(_dir).CleanupExpired(DateTime.UtcNow));
