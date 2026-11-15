@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Text.Json;
+using Tottepeta.Core.Capture;
 using Tottepeta.Core.Diagnostics;
 using Tottepeta.Core.Export;
 
@@ -72,7 +73,7 @@ public sealed class FfmpegProbe
         {
             if (!encoders.Contains(name)) continue;
             // libx264 はソフトウェアなので必ず使える。GPU / MF は試し書きで確かめる。
-            if (encoder == VideoEncoder.X264 || await TryEncodeAsync(path, name, ct)) usable.Add(encoder);
+            if (encoder == VideoEncoder.X264 || await TryEncodeAsync(path, encoder, ct)) usable.Add(encoder);
         }
 
         return new FfmpegCapabilities(
@@ -80,8 +81,11 @@ public sealed class FfmpegProbe
             FfmpegCapabilities.RequiredFilters.Where(f => !filters.Contains(f)).ToList());
     }
 
-    /// <summary>標準入力から数フレームの映像を渡して、そのエンコーダで実際に書き出せるか確かめる。</summary>
-    private static async Task<bool> TryEncodeAsync(string path, string encoder, CancellationToken ct)
+    /// <summary>
+    /// 標準入力から数フレームの映像を渡して、そのエンコーダで実際に書き出せるか確かめる。
+    /// 書き出しと同じ引数（プリセット・画質指定・色の記録）で試し、ドライバや GPU の世代が受け付けない設定なら使わない。
+    /// </summary>
+    private static async Task<bool> TryEncodeAsync(string path, VideoEncoder encoder, CancellationToken ct)
     {
         const int w = 256, h = 144, frames = 3;
         var frame = new byte[w * h * 3 / 2];
@@ -90,18 +94,26 @@ public sealed class FfmpegProbe
         {
             await RunAsync(path,
                 ["-hide_banner", "-v", "error", "-f", "rawvideo", "-pix_fmt", "nv12", "-s", $"{w}x{h}", "-r", "24", "-i", "pipe:0",
-                 "-frames:v", $"{frames}", "-c:v", encoder, "-f", "null", "NUL"],
+                 "-frames:v", $"{frames}",
+                 .. EncoderSettings.CodecArgs(encoder, new PixelSize(w, h)),
+                 .. EncoderSettings.QualityArgs(encoder, ProbeLevel),
+                 .. EncoderSettings.ColorTagFilterArgs(encoder),
+                 "-f", "null", "NUL"],
                 stdin =>
                 {
                     for (int i = 0; i < frames; i++) stdin.Write(frame);
                 }, ct);
             return true;
         }
-        catch (InvalidOperationException)
+        catch (InvalidOperationException e)
         {
+            Log.Info($"{encoder} は試し書きに失敗したため使いません：{e.Message}");
             return false;
         }
     }
+
+    /// <summary>試し書きの画質（CRF 相当）。プリセットの標準的な値。</summary>
+    private const int ProbeLevel = 23;
 
     /// <summary>ffmpeg を起動して標準出力（と標準エラー）を返す。終了コードが 0 以外なら InvalidOperationException。</summary>
     private static async Task<string> RunAsync(string path, IReadOnlyList<string> args, Action<Stream>? stdin, CancellationToken ct)
@@ -148,7 +160,8 @@ public sealed class FfmpegProbe
     private static string CacheKey(string path)
     {
         var info = new FileInfo(path);
-        return $"{path}|{info.Length}|{info.LastWriteTimeUtc.Ticks}";
+        // 確かめ方を変えたら末尾の版を上げ、前の結果を使わせない。
+        return $"{path}|{info.Length}|{info.LastWriteTimeUtc.Ticks}|v2";
     }
 
     private Dictionary<string, FfmpegCapabilities> LoadCache()
