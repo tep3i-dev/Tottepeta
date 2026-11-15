@@ -18,3 +18,6 @@ artifacts/
 # 開発用に取得する ffmpeg（tools/fetch-ffmpeg.ps1）。バイナリはリポジトリに含めない
 tools/ffmpeg/*
 !tools/ffmpeg/.gitkeep
+
+# 手元の作業メモ（共有しない）
+docs/memo.md
