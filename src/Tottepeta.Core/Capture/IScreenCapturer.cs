@@ -33,4 +33,10 @@ public interface IScreenCapturer : IDisposable
 
     /// <summary>対象ウィンドウが閉じられた等、キャプチャが継続できなくなったとき。</summary>
     event EventHandler? TargetLost;
+
+    /// <summary>
+    /// フレームの受け取り中のエラー（GPU のリセット等）でキャプチャを続けられなくなったとき。別スレッドから呼ばれる。
+    /// 受け取りのスレッドで例外を投げるとプロセスごと落ちるため、例外はこれで知らせる。
+    /// </summary>
+    event EventHandler<Exception>? Failed;
 }

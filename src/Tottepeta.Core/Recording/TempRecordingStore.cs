@@ -45,6 +45,31 @@ public sealed class TempRecordingStore
         return deleted;
     }
 
+    /// <summary>
+    /// 書き出しも破棄もされずに残っている録画（アプリが途中で落ちた）。新しい順。
+    /// 録画したプロセスがまだ動いているもの（別に起動している Tottepeta が使用中）は含めない。
+    /// </summary>
+    /// <param name="isRunning">記録したプロセス（番号と起動時刻）がまだ動いているか。</param>
+    public IReadOnlyList<(string VideoPath, RecordingManifest Manifest)> FindRecoverable(Func<int, DateTime, bool> isRunning)
+    {
+        if (!Directory.Exists(RootDirectory)) return [];
+
+        var found = new List<(string, RecordingManifest)>();
+        foreach (var json in Directory.EnumerateFiles(RootDirectory, "*.json"))
+        {
+            string video = Path.ChangeExtension(json, ".mp4");
+            if (RecordingManifest.TryLoad(video) is not { } manifest) continue;
+            try
+            {
+                if (!File.Exists(video) || new FileInfo(video).Length == 0) continue;
+            }
+            catch (IOException) { continue; }
+            if (isRunning(manifest.ProcessId, manifest.ProcessStartedUtc)) continue;
+            found.Add((video, manifest));
+        }
+        return [.. found.OrderByDescending(f => f.Item2.StartedUtc)];
+    }
+
     /// <summary>保持期間を過ぎた中間ファイルを削除する。使用中などで消せないものは無視する。</summary>
     public int CleanupExpired(DateTime utcNow)
     {

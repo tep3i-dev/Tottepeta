@@ -2,8 +2,8 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Tottepeta - 保存しました" Style="{StaticResource AppWindow}"
-        Width="560" SizeToContent="Height" ResizeMode="NoResize" WindowStartupLocation="CenterScreen">
-    <!-- 仕様§5.4：ファイルサイズと保存先。ボタンはコピー / フォルダを開く / 新しく録画 / 閉じる（アプリを終了）。 -->
+        Width="660" SizeToContent="Height" ResizeMode="NoResize" WindowStartupLocation="CenterScreen">
+    <!-- 仕様§5.4：ファイルサイズと保存先。ボタンはコピー / フォルダを開く / トップ画面に戻る / アプリ終了。 -->
     <StackPanel Margin="28,24,28,24">
         <StackPanel Orientation="Horizontal">
             <Border Width="36" Height="36" CornerRadius="18" Background="#FFE3F5E9">
@@ -35,9 +35,10 @@
                     <TextBlock Text="フォルダを開く" />
                 </StackPanel>
             </Button>
-            <Button DockPanel.Dock="Right" Style="{StaticResource Plain}" Content="閉じる" Click="OnExit" Margin="10,0,0,0"
-                    AutomationProperties.Name="閉じる" ToolTip="Tottepeta を終了します" />
-            <Button DockPanel.Dock="Right" Style="{StaticResource Plain}" Content="新しく録画" Click="OnNewRecording" />
+            <Button DockPanel.Dock="Right" Style="{StaticResource Plain}" Content="アプリ終了" Click="OnExit" Margin="10,0,0,0"
+                    AutomationProperties.Name="アプリ終了" ToolTip="Tottepeta を終了します" />
+            <Button DockPanel.Dock="Right" Style="{StaticResource Outline}" Content="トップ画面に戻る" Click="OnBackToTop" Margin="10,0,0,0"
+                    AutomationProperties.Name="トップ画面に戻る" ToolTip="最初の画面に戻って、続けて録画できます" />
         </DockPanel>
     </StackPanel>
 </Window>

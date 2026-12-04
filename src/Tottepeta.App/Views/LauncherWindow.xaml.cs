@@ -31,6 +31,7 @@ public partial class LauncherWindow : Window
     private void OnWindow(object sender, RoutedEventArgs e) => WindowRequested?.Invoke(this, EventArgs.Empty);
     private void OnRegion(object sender, RoutedEventArgs e) => RegionRequested?.Invoke(this, EventArgs.Empty);
     private void OnMonitor(object sender, RoutedEventArgs e) => MonitorRequested?.Invoke(this, EventArgs.Empty);
+    private void OnOpenLog(object sender, RoutedEventArgs e) => LogFolder.Open();
 
     private void OnAudioChanged(object sender, RoutedEventArgs e)
     {
