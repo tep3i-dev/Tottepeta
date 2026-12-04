@@ -17,11 +17,14 @@
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
                 <TextBlock Text="ffmpeg" FontSize="12" Foreground="{StaticResource InkMuted}" Margin="0,0,14,0" />
                 <TextBlock x:Name="FfmpegText" Grid.Column="1" FontSize="12" Text="確認中…" TextWrapping="Wrap" />
-                <TextBlock Grid.Row="1" Text="Windows" FontSize="12" Foreground="{StaticResource InkMuted}" Margin="0,6,14,0" />
-                <TextBlock x:Name="WindowsText" Grid.Row="1" Grid.Column="1" FontSize="12" Margin="0,6,0,0" />
+                <TextBlock Grid.Row="1" Text="書き出し" FontSize="12" Foreground="{StaticResource InkMuted}" Margin="0,6,14,0" />
+                <TextBlock x:Name="EncoderText" Grid.Row="1" Grid.Column="1" FontSize="12" Text="確認中…" TextWrapping="Wrap" Margin="0,6,0,0" />
+                <TextBlock Grid.Row="2" Text="Windows" FontSize="12" Foreground="{StaticResource InkMuted}" Margin="0,6,14,0" />
+                <TextBlock x:Name="WindowsText" Grid.Row="2" Grid.Column="1" FontSize="12" Margin="0,6,0,0" />
             </Grid>
         </Border>
 

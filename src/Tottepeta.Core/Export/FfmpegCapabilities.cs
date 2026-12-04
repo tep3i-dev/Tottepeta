@@ -22,8 +22,8 @@ public enum VideoEncoder
 }
 
 /// <summary>
-/// 見つかった ffmpeg で何ができるか。配布物に同梱した ffmpeg（無い版・LGPL 版・GPL 版）と、
-/// ユーザーが入れた ffmpeg のどれでも動くよう、機能の有無を確かめてから書き出し方を決める。
+/// 見つかった ffmpeg で何ができるか。同梱した ffmpeg（LGPL 版）と、環境変数で指定された ffmpeg の
+/// どちらでも動くよう、機能の有無を確かめてから書き出し方を決める。
 /// </summary>
 /// <param name="Path">ffmpeg.exe の場所。</param>
 /// <param name="IsBundled">アプリに同梱したものか（PATH 等で見つけたものでなく）。</param>
