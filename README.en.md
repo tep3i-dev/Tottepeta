@@ -1,0 +1,160 @@
+<div align="center">
+
+[日本語](README.md) | **English**
+
+# 🎬 Tottepeta
+
+### Record it. Trim it. Send it.
+
+A Windows app that records your screen and turns it into an **MP4 small enough to drop straight into an email or chat**.<br>
+No fiddling with bitrates or codecs — just pick where it's going, and Tottepeta makes a file that fits.
+
+![Windows 10 / 11](https://img.shields.io/badge/Windows-10%20%2F%2011-0078D4?logo=windows&logoColor=white)
+![No admin rights](https://img.shields.io/badge/admin%20rights-not%20needed-22C55E)
+![ffmpeg bundled](https://img.shields.io/badge/ffmpeg-bundled-6366F1)
+
+<img src="docs/images/demo.gif" alt="Selecting a region, recording it, and saving it with a destination preset" width="800">
+
+</div>
+
+> [!NOTE]
+> The app's interface is currently in Japanese only. The screenshots below show the Japanese UI, with the English meaning of each button.
+
+---
+
+## ✨ Features
+
+- **Start recording right away** — pick Window, Region, or Full screen. For a region, just drag and recording starts.
+- **The right size, every time** — choose *Mail* (≤ 10 MB), *Standard* (≤ 25 MB), or *High quality*. The estimated file size is shown before you save.
+- **Share instantly** — hit *Copy* and paste the file straight into Teams, Outlook, or File Explorer.
+- **Trim and crop** — cut the dead time at the start and end, and keep only the part of the screen that matters.
+- **Show what you click** — the cursor and clicks are highlighted, so walkthroughs are easy to follow.
+- **Mic and system audio** — record your narration and the app's sound together.
+- **Portable version available** — no installation and no admin rights required.
+
+## 🚀 How it works
+
+### 1. Record
+
+Choose what to record (ウィンドウ = Window, 範囲 = Region, 全画面 = Full screen). Drag to select a region.
+
+<img src="docs/images/launcher.png" alt="The launcher with large Window, Region and Full screen buttons, plus Mic, System audio and Cursor toggles" width="640">
+
+While recording, a small bar and a red frame appear. **Neither of them shows up in the video.** Pause and stop from the bar or with hotkeys (`Ctrl+Shift+Alt+P` / `Ctrl+Shift+Alt+S`).
+
+<img src="docs/images/recording.png" alt="Recording in progress: a red frame around the region, with a bar showing elapsed time, pause and stop" width="720">
+
+### 2. Trim and choose
+
+Trim the start and end, then pick a destination: メール用 (Mail), 標準 (Standard), or 高画質 (High quality). Each option shows its estimated size.
+
+<img src="docs/images/preview.png" alt="The save screen: video preview, trim timeline, and the Mail / Standard / High quality options with estimated sizes" width="720">
+
+### 3. Send
+
+Click コピー (Copy) and paste it into your email or chat. That's it.
+
+<img src="docs/images/completion.png" alt="The saved screen showing the file name and size, with Copy and Open folder buttons" width="560">
+
+## 📦 Download
+
+Get one of these from [Releases](../../releases/latest).
+
+| | File | Best for |
+|---|---|---|
+| 🗂 **Portable** | `Tottepeta-<version>-portable.zip` | Unzip and run `Tottepeta.exe`. Works from a USB stick, too |
+| 💿 **Installer** | `Tottepeta-<version>-setup.exe` | Launch from the Start menu. No admin rights needed |
+
+Both include ffmpeg for exporting, so there's nothing else to set up.
+Keep the portable version's folder together (if you move `Tottepeta.exe` on its own, it can't find ffmpeg).
+
+> [!NOTE]
+> The app isn't code-signed yet, so Windows SmartScreen may warn you on first launch. Click "More info" → "Run anyway" to start it.
+
+### Requirements
+
+- Windows 10 version 2004 (build 19041) or later, or Windows 11
+- Exports use your PC's GPU (NVIDIA / AMD / Intel) or Windows' built-in encoder
+
+## ❓ FAQ
+
+<details>
+<summary>Will the recording bar or the red frame appear in my video?</summary>
+
+No. They're excluded from capture using a Windows feature (Windows 10 version 2004 or later).
+</details>
+
+<details>
+<summary>Which GPU is being used?</summary>
+
+Open ⚙ → アプリについて (About). The 書き出し (Export) row shows something like "この PC の AMD GPU（AMF）" (this PC's AMD GPU).
+</details>
+
+<details>
+<summary>What if the app crashes while recording?</summary>
+
+The next time you start it, you can recover what was recorded so far. Logs are available from ⚙ → ログを開く (Open log).
+</details>
+
+<details>
+<summary>Can I use my own ffmpeg?</summary>
+
+Yes. Set the `TOTTEPETA_FFMPEG` environment variable to the path of your ffmpeg.exe and it will be used instead of the bundled one.
+</details>
+
+## 🛠 For developers
+
+<details>
+<summary>Build, project layout, and releases</summary>
+
+### Build and run
+
+Requires the .NET 10 SDK (pinned to 10.0.4xx in `global.json`).
+
+```powershell
+dotnet test tests/Tottepeta.Core.Tests
+dotnet run --project src/Tottepeta.App
+```
+
+Exporting needs ffmpeg. The app looks at `TOTTEPETA_FFMPEG`, then the bundled `ffmpeg\ffmpeg.exe` next to the exe, then PATH, and uses the first one that can export
+(GPU or Windows built-in encoders; libx264 if the ffmpeg you point to has it). During development, the ffmpeg on PATH is used.
+
+### Layout
+
+| Project | Role |
+|---|---|
+| `src/Tottepeta.Core` | Platform-independent logic (bitrate planning, ffmpeg arguments, recording pipeline, cursor compositing). Intended to be shared with a future macOS version |
+| `src/Tottepeta.Windows` | Windows.Graphics.Capture / Media Foundation / Win32 implementations |
+| `src/Tottepeta.App` | WPF UI. Wires the Windows implementations into Core's interfaces |
+| `tests/Tottepeta.Core.Tests` | Unit tests for Core |
+| `spikes/Tottepeta.Spike` | Console for technical experiments (`probe` / `record-*` / `export` / `clipboard` / `mic-test`) |
+
+The spec ([docs/screenrec-spec.md](docs/screenrec-spec.md)) and the implementation plan with findings and decisions ([docs/implementation-plan.md](docs/implementation-plan.md), §5) are in Japanese.
+
+### Releases (GitHub Releases)
+
+Pushing a `v*` tag runs the `release` workflow, which builds a portable zip and an installer with the LGPL build of ffmpeg and puts them in a draft release.
+The ffmpeg sources stay in the `ffmpeg-deps-*` release and are linked from the release notes and `ffmpeg\README.txt` (don't delete the `ffmpeg-deps-*` release that a published version refers to).
+
+The bundled ffmpeg is built first by the `ffmpeg-deps` workflow (run manually) with a minimal configuration; its tag and SHA256 go into `build/ffmpeg/deps.json`.
+Versions are pinned in `build/ffmpeg/versions.env`. To package locally:
+
+```
+pwsh build/package.ps1 -Version 0.1.0 -FfmpegZip <ffmpeg-lgpl-win64.zip> -FfmpegSourceUrl <URL of the ffmpeg-deps release> -Installer
+```
+
+### Dependencies
+
+Kept to a minimum:
+
+| Package | Why |
+|---|---|
+| Vortice.Direct3D11 / Vortice.MediaFoundation (MIT) | D3D11 to read back WGC frames, and the SinkWriter for recording, from C# |
+| xUnit (tests only) | Unit tests |
+
+WinRT (Windows.Graphics.Capture) comes from the C#/WinRT projection included in the `net10.0-windows10.0.22621.0` TFM, with no extra packages.
+</details>
+
+## 📄 Third-party notices
+
+Licenses for the bundled software (ffmpeg, LGPL v2.1 or later, and others) are listed in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
