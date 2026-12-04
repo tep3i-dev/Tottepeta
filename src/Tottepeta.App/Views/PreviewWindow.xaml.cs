@@ -375,9 +375,8 @@ public partial class PreviewWindow : Window
             ExportingPanel.Visibility = Visibility.Collapsed;
             var failed = ex as ExportFailedException;
             if (failed?.Diagnostics is { } diagnostics) Log.Error("ffmpeg の出力" + Environment.NewLine + diagnostics);
-            string message = "書き出しに失敗しました。保存先に書き込めるか、空き容量があるかを確認してください。";
+            string message = "書き出しに失敗しました。保存先に書き込めるか、空き容量があるかを確かめてください。うまくいかないときは、ログを報告に添えてください。";
             if (failed?.Reason is { } reason) message += $"\n\nffmpeg のエラー：{reason}";
-            if (Log.FilePath is { } log) message += $"\n\n詳しい内容はログに記録しました：\n{log}";
             AppController.ShowError(message, ex);
         }
         finally

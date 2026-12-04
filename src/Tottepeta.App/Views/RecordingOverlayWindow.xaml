@@ -43,6 +43,7 @@
                 <StackPanel Orientation="Horizontal">
                     <Ellipse Width="10" Height="10" Fill="White" VerticalAlignment="Center" Margin="0,0,7,0" />
                     <TextBlock Text="録画開始" VerticalAlignment="Center" />
+                    <TextBlock Text="Ctrl+Shift+Alt+S" FontWeight="Normal" FontSize="12" Opacity="0.85" VerticalAlignment="Center" Margin="8,0,0,0" />
                 </StackPanel>
             </Button>
             <Button x:Name="CancelButton" Style="{StaticResource BarIcon}" Content="&#xE711;" Click="OnCancel" Visibility="Collapsed" Margin="4,0,0,0"

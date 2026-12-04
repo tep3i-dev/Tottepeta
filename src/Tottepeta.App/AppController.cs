@@ -42,6 +42,13 @@ public sealed class AppController
         _launcher.Activate();
     }
 
+    /// <summary>録画を 1 本終えてホームへ戻る。初めてなら、録画の始め方を変えられることを 1 度だけ知らせる。</summary>
+    private void ShowLauncherAfterRecording()
+    {
+        ShowLauncher();
+        _launcher!.ShowStartTipOnce();
+    }
+
     private async void Run(Func<Task<CaptureTarget?>> pick)
     {
         _launcher!.Hide();
@@ -263,7 +270,7 @@ public sealed class AppController
         preview.Discarded += (_, _) =>
         {
             _services.TempStore.Delete(result);
-            ShowLauncher();
+            ShowLauncherAfterRecording();
         };
         preview.Show();
         preview.Activate();
@@ -275,7 +282,7 @@ public sealed class AppController
         done.Closed += (_, _) =>
         {
             if (done.ExitRequested) _app.Shutdown();
-            else ShowLauncher();
+            else ShowLauncherAfterRecording();
         };
         done.Show();
         done.Activate();
@@ -284,6 +291,6 @@ public sealed class AppController
     public static void ShowError(string message, Exception? ex = null)
     {
         Log.Error(message, ex);
-        MessageBox.Show(message, "Tottepeta", MessageBoxButton.OK, MessageBoxImage.Warning);
+        ErrorDialog.Show(message);
     }
 }

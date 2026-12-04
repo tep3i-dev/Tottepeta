@@ -1,0 +1,31 @@
+<Window x:Class="Tottepeta.App.Views.ErrorDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Tottepeta" Style="{StaticResource AppWindow}" Background="White"
+        Width="480" SizeToContent="Height" ResizeMode="NoResize" ShowInTaskbar="False" WindowStartupLocation="CenterOwner">
+    <!-- エラーの知らせ。困ったその場でログに行けるよう「ログを開く」を置く（ランチャーの表には出さない）。 -->
+    <StackPanel>
+        <DockPanel Margin="20,18,22,16">
+            <Border DockPanel.Dock="Left" Width="28" Height="28" CornerRadius="14" Background="#FFFDECEC" VerticalAlignment="Top" Margin="0,0,14,0">
+                <TextBlock Text="&#xE783;" FontFamily="{StaticResource IconFont}" FontSize="15" Foreground="#FFC4282D"
+                           HorizontalAlignment="Center" VerticalAlignment="Center" />
+            </Border>
+            <StackPanel>
+                <TextBlock x:Name="HeadingText" FontSize="15" FontWeight="SemiBold" TextWrapping="Wrap" />
+                <TextBlock x:Name="BodyText" FontSize="13" Foreground="#FF4A4D55" TextWrapping="Wrap" LineHeight="21" Margin="0,6,0,0" />
+            </StackPanel>
+        </DockPanel>
+        <Border Background="{StaticResource Surface}" BorderBrush="#FFECEDF0" BorderThickness="0,1,0,0" Padding="16,12">
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                <Button x:Name="LogButton" Style="{StaticResource Plain}" Click="OnOpenLog" AutomationProperties.Name="ログを開く"
+                        ToolTip="うまくいかないときは、このログを報告に添えてください">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="&#xE9F9;" FontFamily="{StaticResource IconFont}" VerticalAlignment="Center" Margin="0,0,6,0" />
+                        <TextBlock Text="ログを開く" />
+                    </StackPanel>
+                </Button>
+                <Button Style="{StaticResource Primary}" Content="OK" MinWidth="84" Margin="8,0,0,0" IsDefault="True" IsCancel="True" Click="OnOk" />
+            </StackPanel>
+        </Border>
+    </StackPanel>
+</Window>
