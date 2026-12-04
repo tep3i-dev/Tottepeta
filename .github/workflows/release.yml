@@ -73,12 +73,8 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force dist | Out-Null
+          # SHA256SUMS.txt は置かない。各ファイルの SHA256 は GitHub のリリース画面に表示される（docs/implementation-plan.md §5.2-13）。
           Copy-Item artifacts/Tottepeta-*.zip, artifacts/Tottepeta-*.exe dist
-          Push-Location dist
-          # 改行は LF にする（Set-Content の CRLF だと sha256sum -c がファイル名に CR が付いたものとして読み、照合に失敗する）。
-          $sums = Get-ChildItem -File | ForEach-Object { "{0}  {1}`n" -f (Get-FileHash $_ -Algorithm SHA256).Hash.ToLowerInvariant(), $_.Name }
-          [IO.File]::WriteAllText((Join-Path $PWD 'SHA256SUMS.txt'), -join $sums)
-          Pop-Location
           Get-ChildItem dist | Format-Table Name, Length
 
       - name: Create draft release
@@ -95,6 +91,7 @@ jobs:
           | Tottepeta-$v-portable.zip | Tottepeta-$v-setup.exe |
 
           どちらも ffmpeg（LGPL 版）を同梱しており、管理者権限は要りません。書き出しは GPU / Windows 標準のエンコーダで行います。
+          各ファイルの SHA256 はこのページのファイル一覧に表示されます（ダウンロードしたファイルは Get-FileHash で照合できます）。
           同梱した ffmpeg のソースコード一式は ${{ steps.deps.outputs.source_url }} の ffmpeg-lgpl-sources.tar にあります。
           "@
           gh release create "v$v" dist/* --draft --title "Tottepeta $v" --notes $notes

@@ -256,7 +256,8 @@ UI結合前にテストで固めておく価値が高い。
    - **同梱する ffmpeg**：`build/ffmpeg/build.sh`（Ubuntu + mingw-w64 のクロスビルド、静的リンク）で、書き出しに使う機能だけを有効にする（`--disable-everything --disable-autodetect`、`--enable-nonfree` は使わない）。LGPL 版は MF / AMF / NVENC / QSV、GPL 版はさらに libx264。版は `build/ffmpeg/versions.env` で固定（ffmpeg 8.1.3、x264 stable、nv-codec-headers n12.1.14.0 = NVIDIA ドライバ 531 以降、AMF v1.5.2、libvpl v2.17.0）
    - **ワークフロー**：`ffmpeg-deps`（手動実行）で2通りをビルドし、Windows で機能を確かめてから、zip とソース一式（ffmpeg の tarball、部品の git アーカイブ、ビルドスクリプト）を `ffmpeg-deps-*` リリースに置く。`release`（`v*` タグ）はテスト → 1度だけ publish → 3通りを zip とインストーラー（Inno Setup、管理者権限なし）にして、同梱した ffmpeg のソースと SHA256SUMS を添えて下書きのリリースを作る。同梱する ffmpeg は `build/ffmpeg/deps.json` の SHA256 で照合する
    - **確認状況**（§5.2-13 で 1 通りに変更する前の記録）：ffmpeg のクロスビルドと両ワークフローは GitHub 上で成功した（`ffmpeg-deps` は 2026-09-23 に `ffmpeg-deps-8.1.3-r5` を作成、`release` は 2026-11-07 に v0.1.0 で成功）。v0.1.0 の下書きのリリースに、zip 3 通り・インストーラー 3 通り・同梱した ffmpeg のソース 2 通り・SHA256SUMS が揃っている。インストーラーを実際に入れての動作確認はまだ。コード署名はまだ無い（SmartScreen の警告が出る）
-13. **配布を LGPL 版同梱の 1 通りに絞る（2026-12-05 決定。§5.2-12 の 3 通りを置き換える）**：配る物はポータブル zip とインストーラーの 2 つ（＋SHA256SUMS）だけにする。種類が多く選びにくかったため。
+13. **配布を LGPL 版同梱の 1 通りに絞る（2026-12-05 決定。§5.2-12 の 3 通りを置き換える）**：配る物はポータブル zip とインストーラーの 2 つだけにする。種類が多く選びにくかったため。
+   - **SHA256SUMS.txt もやめた**（2026-12-05）：GitHub がリリースの各ファイルに SHA256 を表示するため。同じリリースに置く照合値は改ざん対策としても弱い。改ざんへの備えはコード署名で行う（未対応）
    - **GPL 版をやめた理由**：自分たちで H.264 エンコーダ（x264）を配る形を避けたい（H.264 の特許処理はエンコーダを持つ Microsoft / GPU の各社に任せる）。画面録画の共有が目的で、libx264 ほどの画質は求めない。同じ画質に要る容量は約 2.5〜3 倍、容量の上限がある書き出しでは作り直し（最大 3 回）で時間が延びることがある（§5.2-12 の較正）
    - **ffmpeg なし版をやめた理由**：同梱版でも `TOTTEPETA_FFMPEG` で別の ffmpeg を指定できる
    - **選び方を変更**：環境変数 `TOTTEPETA_FFMPEG` → 同梱 → PATH の順に確かめ、最初に書き出せたものを使う。libx264 のある ffmpeg を優先する処理はやめた（PATH に入れた ffmpeg で動きが変わらないようにする）。PATH は同梱が無いとき（開発中）のためだけに残る。指定した ffmpeg に libx264 があれば、これまでどおり libx264 で書き出す
