@@ -1,24 +1,110 @@
-# Tottepeta
+<div align="center">
 
-学校・会社の資料作成のための画面録画アプリ（Windows 版 MVP）。
-録画そのものではなく「そのまま配れるファイルを作ること」が目的で、録画後に宛先（メール用 / 標準 / 高画質）を選ぶと、上限サイズに収まる MP4 を書き出します。
+**日本語** | [English](README.en.md)
 
-動作環境：Windows 10 バージョン 2004（ビルド 19041）以降。それより前の版では録画バーと録画範囲の赤枠が映像に映り込みます。
+# 🎬 Tottepeta
 
-- 仕様：[docs/screenrec-spec.md](docs/screenrec-spec.md)
-- 実装プランと検証結果・仕様上の判断：[docs/implementation-plan.md](docs/implementation-plan.md)（§5）
+### 録って、切って、そのまま送れる。
 
-## 構成
+画面を録画して、**メールやチャットにそのまま貼れる大きさの MP4** にする Windows アプリです。<br>
+画質や容量の設定に悩まなくても、行き先を選ぶだけで、ちょうどいいファイルができあがります。
 
-| プロジェクト | 役割 |
-|---|---|
-| `src/Tottepeta.Core` | プラットフォーム非依存のドメインロジック（ビットレート逆算、ffmpeg 引数、収録パイプライン、カーソル合成）。macOS 版の移植対象 |
-| `src/Tottepeta.Windows` | Windows.Graphics.Capture / Media Foundation / Win32 の実装 |
-| `src/Tottepeta.App` | WPF の画面。Core のインターフェースに Windows 実装を注入するだけ |
-| `tests/Tottepeta.Core.Tests` | Core の単体テスト |
-| `spikes/Tottepeta.Spike` | M0 技術検証用コンソール（`probe` / `record-*` / `export` / `clipboard` / `mic-test`） |
+![Windows 10 / 11](https://img.shields.io/badge/Windows-10%20%2F%2011-0078D4?logo=windows&logoColor=white)
+![管理者権限は不要](https://img.shields.io/badge/管理者権限-不要-22C55E)
+![ffmpeg 同梱](https://img.shields.io/badge/ffmpeg-同梱-6366F1)
 
-## ビルドと実行
+<img src="docs/images/demo.gif" alt="範囲を選んで録画し、保存画面で行き先を選んで保存するまでの流れ" width="800">
+
+</div>
+
+---
+
+## ✨ できること
+
+- **すぐに録画開始**：「ウィンドウ」「範囲」「全画面」から選ぶだけ。範囲はドラッグすれば、その場で録画が始まります
+- **行き先を選ぶだけで、ちょうどいい大きさ**：「メール用」（10MB 以下）、「標準」（25MB 以下）、「高画質」から選ぶ。予想サイズは保存の前に表示されます
+- **すぐに共有**：保存したファイルを「コピー」して、Teams・Outlook・エクスプローラーにそのまま貼り付け
+- **前後のカットと切り抜き**：いらない最初と最後を削って、映したい部分だけを残せます
+- **カーソルとクリックが伝わる**：クリックした場所を強調して、操作の説明が伝わりやすい動画に
+- **マイクと PC の音も**：説明の声も、アプリの音も一緒に録れます
+- **インストール不要のポータブル版あり**：管理者権限もいりません
+
+## 🚀 使い方
+
+### 1. 録る
+
+録画のしかたを選びます。範囲はドラッグで指定します。
+
+<img src="docs/images/launcher.png" alt="ランチャー。ウィンドウ・範囲・全画面の大きなボタンと、マイク・PC の音・カーソルの切り替え" width="640">
+
+録画中は小さなバーと赤い枠が出ます。**このバーと枠は録画には写りません。** 一時停止と停止はバーかホットキー（`Ctrl+Shift+Alt+P` / `Ctrl+Shift+Alt+S`）で操作します。
+
+<img src="docs/images/recording.png" alt="録画中の画面。録画範囲を赤い枠が囲み、上に経過時間と一時停止・停止のバーが出ている" width="720">
+
+### 2. 切って、選ぶ
+
+前後をカットして、行き先を選びます。それぞれの予想サイズが表示されるので、迷いません。
+
+<img src="docs/images/preview.png" alt="保存画面。動画のプレビュー、前後カットのタイムライン、メール用・標準・高画質のボタンと予想サイズ" width="720">
+
+### 3. 送る
+
+「コピー」を押して、メールやチャットに貼り付けるだけです。
+
+<img src="docs/images/completion.png" alt="保存完了の画面。ファイル名と大きさ、コピー・フォルダを開くのボタン" width="560">
+
+## 📦 ダウンロード
+
+[Releases](../../releases/latest) から、どちらか 1 つをダウンロードしてください。
+
+| | ファイル | こんな人に |
+|---|---|---|
+| 🗂 **ポータブル版** | `Tottepeta-<版>-portable.zip` | 展開して `Tottepeta.exe` を起動するだけ。USB メモリにも入れられます |
+| 💿 **インストーラー版** | `Tottepeta-<版>-setup.exe` | スタートメニューから起動したい人に。管理者権限はいりません |
+
+どちらにも書き出し用の ffmpeg が入っているので、ほかに準備するものはありません。
+ポータブル版は、展開したフォルダごと使ってください（`Tottepeta.exe` だけを別の場所に移すと、ffmpeg が見つからなくなります）。
+
+> [!NOTE]
+> コード署名はまだないため、初めて起動するときに Windows の SmartScreen が警告を出すことがあります。「詳細情報」→「実行」で起動できます。
+
+### 動作環境
+
+- Windows 10 バージョン 2004（ビルド 19041）以降、または Windows 11
+- 書き出しには、PC の GPU（NVIDIA / AMD / Intel）か、Windows 標準のエンコーダを使います
+
+## ❓ よくある質問
+
+<details>
+<summary>録画バーや赤い枠が動画に写りませんか？</summary>
+
+写りません。Windows の機能で録画の対象から外しています（Windows 10 バージョン 2004 以降）。
+</details>
+
+<details>
+<summary>どの GPU を使っているか知りたい</summary>
+
+⚙ →「アプリについて」の「書き出し」の行に、「この PC の AMD GPU（AMF）」のように表示されます。
+</details>
+
+<details>
+<summary>録画中にアプリが落ちたら？</summary>
+
+次に起動したとき、途中までの録画を復元できます。原因は ⚙ →「ログを開く」のログで追えます。
+</details>
+
+<details>
+<summary>自分で用意した ffmpeg を使いたい</summary>
+
+環境変数 `TOTTEPETA_FFMPEG` に ffmpeg.exe のパスを指定すると、同梱のものより優先して使います。
+</details>
+
+## 🛠 開発者向け
+
+<details>
+<summary>ビルドと実行、構成、リリース手順</summary>
+
+### ビルドと実行
 
 .NET 10 SDK が必要です（`global.json` で 10.0.4xx に固定）。
 
@@ -30,26 +116,42 @@ dotnet run --project src/Tottepeta.App
 書き出しには ffmpeg が必要です。環境変数 `TOTTEPETA_FFMPEG`、exe の隣の `ffmpeg\ffmpeg.exe`（同梱）、PATH の順に探し、
 最初に書き出せたものを使います（エンコーダは GPU / Windows 標準。指定した ffmpeg に libx264 があればそれを使う）。開発中は PATH の ffmpeg が使われます。
 
+### 構成
+
+| プロジェクト | 役割 |
+|---|---|
+| `src/Tottepeta.Core` | プラットフォームに依存しないロジック（ビットレートの逆算、ffmpeg の引数、収録パイプライン、カーソル合成）。macOS 版への移植対象 |
+| `src/Tottepeta.Windows` | Windows.Graphics.Capture / Media Foundation / Win32 の実装 |
+| `src/Tottepeta.App` | WPF の画面。Core のインターフェースに Windows の実装を渡すだけ |
+| `tests/Tottepeta.Core.Tests` | Core の単体テスト |
+| `spikes/Tottepeta.Spike` | 技術検証用のコンソール（`probe` / `record-*` / `export` / `clipboard` / `mic-test`） |
+
+仕様は [docs/screenrec-spec.md](docs/screenrec-spec.md)、実装プランと検証結果・判断の記録は [docs/implementation-plan.md](docs/implementation-plan.md)（§5）にあります。
+
 ### 配布（GitHub Releases）
 
-`v*` のタグを push すると `release` ワークフローが、LGPL 版の ffmpeg を同梱したポータブル zip（`Tottepeta-<版>-portable.zip`）と
-インストーラー（`Tottepeta-<版>-setup.exe`）を下書きのリリースに置きます。ffmpeg のソース一式は `ffmpeg-deps-*` リリースに置いたままにし、
-リリースノートと `ffmpeg\README.txt` から URL で案内します（参照している `ffmpeg-deps-*` リリースは消さないこと）。
+`v*` のタグを push すると、`release` ワークフローが LGPL 版の ffmpeg を同梱したポータブル zip とインストーラーを作り、下書きのリリースに置きます。
+ffmpeg のソース一式は `ffmpeg-deps-*` リリースに置いたままにし、リリースノートと `ffmpeg\README.txt` から URL で案内します（参照している `ffmpeg-deps-*` リリースは消さないこと）。
 
 同梱する ffmpeg は、先に `ffmpeg-deps` ワークフロー（手動実行）で最小構成をビルドしてリリースに置き、そのタグと SHA256 を `build/ffmpeg/deps.json` に書きます。
-版は `build/ffmpeg/versions.env` で固定しています。手元で作る場合:
+版は `build/ffmpeg/versions.env` で固定しています。手元で作る場合は次のとおりです。
 
 ```
 pwsh build/package.ps1 -Version 0.1.0 -FfmpegZip <ffmpeg-lgpl-win64.zip> -FfmpegSourceUrl <ffmpeg-deps リリースの URL> -Installer
 ```
 
-## 依存ライブラリ
+### 依存ライブラリ
 
-依存は最小にしています。追加したのは次のものだけです。
+依存は最小限にしています。
 
 | パッケージ | 理由 |
 |---|---|
-| Vortice.Direct3D11 / Vortice.MediaFoundation (MIT) | WGC のフレームを読み戻す D3D11 と、Stage1 収録の SinkWriter を C# から使うため。SharpDX は開発終了。素の COM interop で書くと数千行になる |
+| Vortice.Direct3D11 / Vortice.MediaFoundation（MIT） | WGC のフレームを読み戻す D3D11 と、収録用の SinkWriter を C# から使うため |
 | xUnit（テストのみ） | 単体テスト |
 
-WinRT（Windows.Graphics.Capture）は `net10.0-windows10.0.22621.0` TFM に含まれる C#/WinRT の投影を使い、追加パッケージはありません。
+WinRT（Windows.Graphics.Capture）は `net10.0-windows10.0.22621.0` TFM に含まれる C#/WinRT の投影を使い、追加のパッケージはありません。
+</details>
+
+## 📄 ライセンス表記
+
+同梱しているソフトウェア（ffmpeg〔LGPL v2.1 以降〕ほか）のライセンスは [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) にまとめています。
