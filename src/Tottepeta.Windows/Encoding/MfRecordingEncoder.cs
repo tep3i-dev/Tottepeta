@@ -28,7 +28,7 @@ public sealed class MfRecordingEncoder : IRecordingEncoder
 
         using var attrs = MediaFactory.MFCreateAttributes(2);
         attrs.Set(MfGuids.MF_READWRITE_ENABLE_HARDWARE_TRANSFORMS, 1u);
-        attrs.Set(MfGuids.MF_TRANSCODE_CONTAINERTYPE, MfGuids.MFTranscodeContainerType_MPEG4);
+        attrs.Set(MfGuids.MF_TRANSCODE_CONTAINERTYPE, MfGuids.MFTranscodeContainerType_FMPEG4);
 
         var writer = MediaFactory.MFCreateSinkWriterFromURL(outputPath, null, attrs);
         try

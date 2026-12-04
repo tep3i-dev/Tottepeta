@@ -43,6 +43,27 @@ public sealed class WavFileWriter : IDisposable
         }
     }
 
+    /// <summary>
+    /// 閉じる前に落ちた WAV のヘッダを、ファイルの実際の長さに合わせて書き直す（長さ 0 のままだと再生も書き出しもできない）。
+    /// このクラスが書いた 44 バイトのヘッダの WAV だけを扱う。直したら true。
+    /// </summary>
+    public static bool Repair(string path)
+    {
+        using var stream = new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.Read);
+        if (stream.Length < HeaderSize) return false;
+        Span<byte> h = stackalloc byte[HeaderSize];
+        stream.ReadExactly(h);
+        if (!h[..4].SequenceEqual("RIFF"u8) || !h[36..40].SequenceEqual("data"u8)) return false;
+
+        int blockAlign = Math.Max(1, (int)BinaryPrimitives.ReadUInt16LittleEndian(h[32..]));
+        long data = Math.Min((stream.Length - HeaderSize) / blockAlign * blockAlign, uint.MaxValue - HeaderSize);
+        BinaryPrimitives.WriteUInt32LittleEndian(h[4..], (uint)(data + HeaderSize - 8));
+        BinaryPrimitives.WriteUInt32LittleEndian(h[40..], (uint)data);
+        stream.Position = 0;
+        stream.Write(h);
+        return true;
+    }
+
     private void WriteHeader()
     {
         Span<byte> h = stackalloc byte[HeaderSize];

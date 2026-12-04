@@ -349,7 +349,9 @@ public partial class PreviewWindow : Window
 
             var cursor = _vm.IncludeCursor ? _recording.Cursor : null;
             var request = new ExportRequest(_recording.TempFilePath, _recording.VideoSize, _vm.SelectedAudioPaths, output, _vm.Trim, plan, cursor, _vm.Crop);
+            Log.Info($"書き出し開始：「{_vm.Selected.Name}」{transcoder.Encoder} 長さ {_vm.Trim.Duration:hh\\:mm\\:ss\\.f}");
             await transcoder.ExportAsync(request, progress, _exportCts.Token);
+            Log.Info($"書き出し完了：{FileSizeText.Format(new FileInfo(output).Length)}");
             _exported = true;
             // 書き出し中の印を外してから閉じる（残っていると OnClosing が「書き出し中に閉じた」とみなして閉じるのを止める）。
             _exportCts.Dispose();
@@ -359,6 +361,7 @@ public partial class PreviewWindow : Window
         }
         catch (OperationCanceledException)
         {
+            Log.Info("書き出しを中断");
             ExportingPanel.Visibility = Visibility.Collapsed;
         }
         catch (ExportFailedException ex) when (ex.Message == ExportPlanner.TooLongMessage)
@@ -372,9 +375,8 @@ public partial class PreviewWindow : Window
             ExportingPanel.Visibility = Visibility.Collapsed;
             var failed = ex as ExportFailedException;
             if (failed?.Diagnostics is { } diagnostics) Log.Error("ffmpeg の出力" + Environment.NewLine + diagnostics);
-            string message = "書き出しに失敗しました。保存先に書き込めるか、空き容量があるかを確認してください。";
+            string message = "書き出しに失敗しました。保存先に書き込めるか、空き容量があるかを確かめてください。うまくいかないときは、ログを報告に添えてください。";
             if (failed?.Reason is { } reason) message += $"\n\nffmpeg のエラー：{reason}";
-            if (Log.FilePath is { } log) message += $"\n\n詳しい内容はログに記録しました：\n{log}";
             AppController.ShowError(message, ex);
         }
         finally

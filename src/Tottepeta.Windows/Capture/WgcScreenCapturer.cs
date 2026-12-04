@@ -37,6 +37,10 @@ public sealed class WgcScreenCapturer : IScreenCapturer
 
     public event EventHandler? TargetLost;
 
+    public event EventHandler<Exception>? Failed;
+
+    private bool _failed;
+
     public static bool IsSupported => GraphicsCaptureSession.IsSupported();
 
     public PixelSize Start(CaptureTarget target, CapturedFrameHandler onFrame)
@@ -44,6 +48,7 @@ public sealed class WgcScreenCapturer : IScreenCapturer
         lock (_gate)
         {
             if (_running) throw new InvalidOperationException("Capture already running.");
+            _failed = false;
 
             _device ??= Direct3DInterop.CreateD3DDevice();
             _context ??= _device.ImmediateContext;
@@ -89,9 +94,44 @@ public sealed class WgcScreenCapturer : IScreenCapturer
         }
     }
 
-    private void OnItemClosed(GraphicsCaptureItem sender, object args) => TargetLost?.Invoke(this, EventArgs.Empty);
+    private void OnItemClosed(GraphicsCaptureItem sender, object args)
+    {
+        try
+        {
+            TargetLost?.Invoke(this, EventArgs.Empty);
+        }
+        catch (Exception ex)
+        {
+            // WinRT のスレッドへ例外を返すとプロセスごと落ちることがある。
+            ReportFailure(ex);
+        }
+    }
 
     private void OnFrameArrived(Direct3D11CaptureFramePool sender, object args)
+    {
+        try
+        {
+            ReadFrame(sender);
+        }
+        catch (Exception ex)
+        {
+            // GPU のリセット・ドライバのエラーなど。受け取りのスレッドの例外はプロセスごと落とすので、止めてもらう。
+            ReportFailure(ex);
+        }
+    }
+
+    private void ReportFailure(Exception ex)
+    {
+        lock (_gate)
+        {
+            if (_failed) return;
+            _failed = true;
+            _running = false;
+        }
+        Failed?.Invoke(this, ex);
+    }
+
+    private void ReadFrame(Direct3D11CaptureFramePool sender)
     {
         lock (_gate)
         {

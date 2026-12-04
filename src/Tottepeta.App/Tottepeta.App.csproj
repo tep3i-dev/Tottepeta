@@ -11,6 +11,11 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <!-- 「アプリについて」のライセンス表示で開く。配布物では build/package.ps1 も同じ場所に置く。 -->
+    <None Include="..\..\THIRD-PARTY-NOTICES.md" Link="THIRD-PARTY-NOTICES.md" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\Tottepeta.Core\Tottepeta.Core.csproj" />
     <ProjectReference Include="..\Tottepeta.Windows\Tottepeta.Windows.csproj" />
   </ItemGroup>

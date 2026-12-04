@@ -1,9 +1,12 @@
+using System.IO;
 using System.Windows;
+using System.Windows.Threading;
 using Tottepeta.App.Services;
 using Tottepeta.App.Views;
 using Tottepeta.Core.Capture;
 using Tottepeta.Core.Diagnostics;
 using Tottepeta.Core.Recording;
+using Tottepeta.Windows.Export;
 using Tottepeta.Windows.Shell;
 
 namespace Tottepeta.App;
@@ -32,10 +35,18 @@ public sealed class AppController
             _launcher.WindowRequested += (_, _) => Run(PickWindow);
             _launcher.RegionRequested += (_, _) => Run(PickRegion);
             _launcher.MonitorRequested += (_, _) => Run(PickMonitor);
+            _launcher.AboutRequested += (_, _) => new AboutWindow(_services) { Owner = _launcher }.ShowDialog();
             _launcher.Closed += (_, _) => _app.Shutdown();
         }
         _launcher.Show();
         _launcher.Activate();
+    }
+
+    /// <summary>録画を 1 本終えてホームへ戻る。初めてなら、録画の始め方を変えられることを 1 度だけ知らせる。</summary>
+    private void ShowLauncherAfterRecording()
+    {
+        ShowLauncher();
+        _launcher!.ShowStartTipOnce();
     }
 
     private async void Run(Func<Task<CaptureTarget?>> pick)
@@ -76,13 +87,28 @@ public sealed class AppController
         return await MonitorPickWindow.SelectAsync(monitors, _services.Settings);
     }
 
+    /// <summary>録画中に記録（<see cref="RecordingManifest"/>）の経過時間を書き足す間隔。落ちたときに失う長さの目安。</summary>
+    private static readonly TimeSpan ManifestInterval = TimeSpan.FromSeconds(2);
+
     private void StartRecording(CaptureTarget target)
     {
         RecordingSession? session = null;
+        string videoPath = _services.TempStore.CreateSessionPath();
+        // 高 DPI の画面は、書き出しで 100% 相当まで縮められるよう拡大率を覚えておく。
+        double displayScale = CaptureTargetEnumerator.DisplayScale(target);
+        RecordingManifest manifest;
+        // 「自動で録画を開始する」を切っていれば、一時停止で開いて録画バーの「録画開始」を待つ。
+        bool waitForStart = !_services.Settings.AutoStartRecording;
         try
         {
             session = _services.CreateRecordingSession(target);
-            session.Pipeline.Start(target, _services.TempStore.CreateSessionPath());
+            session.Pipeline.Start(target, videoPath, startPaused: waitForStart);
+            var size = session.Pipeline.VideoSize;
+            manifest = new RecordingManifest(size.Width, size.Height, displayScale, session.Pipeline.AudioTracks,
+                DateTime.UtcNow, Environment.ProcessId, CrashGuard.CurrentProcessStartedUtc);
+            Log.Info($"{(waitForStart ? "録画の準備（開始待ち）" : "録画開始")}：{Describe(target)} {size.Width}x{size.Height}（拡大率 {displayScale:0.##}）"
+                + $" 音声 {(manifest.AudioTracks.Count == 0 ? "なし" : string.Join("・", manifest.AudioTracks.Select(t => t.Source)))}"
+                + $" → {videoPath}");
         }
         catch (Exception ex)
         {
@@ -92,22 +118,144 @@ public sealed class AppController
             return;
         }
 
-        // 高 DPI の画面は、書き出しで 100% 相当まで縮められるよう拡大率を覚えておく。
-        double displayScale = CaptureTargetEnumerator.DisplayScale(target);
-        var overlay = new RecordingOverlayWindow(session, target);
+        // 落ちても次の起動で復元できるよう、録画中は記録を書き足す。
+        SaveManifest(manifest, videoPath);
+        var pipeline = session.Pipeline;
+        var manifestTick = new DispatcherTimer(ManifestInterval, DispatcherPriority.Background,
+            (_, _) => SaveManifest(manifest with { Elapsed = pipeline.Elapsed }, videoPath), Dispatcher.CurrentDispatcher);
+        manifestTick.Start();
+
+        var overlay = new RecordingOverlayWindow(session, target, waitForStart);
         overlay.Finished += (_, result) =>
         {
+            manifestTick.Stop();
             session.Pipeline.Dispose();
-            if (result is not null) result = result with { DisplayScale = displayScale };
             if (result is null)
             {
+                if (pipeline.Elapsed <= TimeSpan.Zero)
+                {
+                    // 何も録れていない（開始前に取りやめた等）。中間ファイルは残さない。
+                    _services.TempStore.Delete(new RecordingResult(videoPath, TimeSpan.Zero, pipeline.VideoSize, []));
+                }
+                else
+                {
+                    Log.Info("録画を保存できませんでした（中間ファイルは次の起動で復元を試みます）");
+                }
                 ShowLauncher();
                 return;
             }
+            result = result with { DisplayScale = displayScale };
+            SaveManifest(manifest with { Elapsed = result.Duration, AudioTracks = result.AudioTracks, Completed = true }, videoPath);
+            Log.Info($"録画終了：{result.Duration:hh\\:mm\\:ss\\.f}");
             ShowPreview(result);
         };
         overlay.Show();
     }
+
+    private static string Describe(CaptureTarget target) => target switch
+    {
+        // 題名は書かない（ログを報告に添えてもらうときに、開いていた文書の名前などを出さないため）。
+        CaptureTarget.Window => "ウィンドウ",
+        CaptureTarget.Region => "範囲",
+        CaptureTarget.Monitor => "全画面",
+        _ => target.GetType().Name,
+    };
+
+    private static void SaveManifest(RecordingManifest manifest, string videoPath)
+    {
+        try
+        {
+            manifest.Save(videoPath);
+        }
+        catch (Exception ex)
+        {
+            // 記録が書けなくても録画は続ける（落ちたときに復元できないだけ）。
+            Log.Error("録画の記録を書けませんでした", ex);
+        }
+    }
+
+    /// <summary>
+    /// 前回アプリが落ちて、書き出しも破棄もされずに残った録画があれば、プレビューを開いて保存するか尋ねる。
+    /// 一番新しいもの 1 つだけを尋ね、それより古いものは終了時の 24 時間超の掃除に任せる。
+    /// </summary>
+    public async void OfferRecovery()
+    {
+        try
+        {
+            var found = _services.TempStore.FindRecoverable(CrashGuard.IsRunning);
+            if (found.Count == 0) return;
+            var (video, manifest) = found[0];
+            Log.Info($"前回の録画が残っています：{video}（{(manifest.Completed ? "録画は完了" : "録画中に終了")}）");
+
+            var duration = await RecoverableDurationAsync(video, manifest);
+            if (duration is not { } length || length <= TimeSpan.Zero)
+            {
+                Log.Error($"残っていた録画を読めませんでした：{video}");
+                return;
+            }
+
+            string when = manifest.StartedUtc.ToLocalTime().ToString("M月d日 H:mm");
+            string partial = manifest.Completed ? "" : "\n録画の途中で終了したため、最後の数秒が欠けていることがあります。マウスカーソルは復元できません。";
+            var answer = MessageBox.Show(_launcher!,
+                $"保存されていない録画が残っています（{when} 開始・{FormatLength(length)}）。{partial}\n\nプレビューを開いて保存しますか？\n「いいえ」でこの録画を削除します。",
+                "Tottepeta - 録画の復元", MessageBoxButton.YesNoCancel, MessageBoxImage.Question);
+
+            var result = manifest.ToResult(video, length);
+            if (answer == MessageBoxResult.Yes)
+            {
+                Log.Info($"録画を復元：{FormatLength(length)}");
+                _launcher!.Hide();
+                ShowPreview(result);
+            }
+            else if (answer == MessageBoxResult.No)
+            {
+                Log.Info("残っていた録画を削除");
+                _services.TempStore.Delete(result);
+            }
+        }
+        catch (Exception ex)
+        {
+            ShowError("前回の録画を復元できませんでした。", ex);
+        }
+    }
+
+    /// <summary>
+    /// 復元する録画の長さ。正しく止めた録画は記録した長さ、途中で落ちた録画は WAV のヘッダを直し、ffmpeg で書けた分の長さを読む。
+    /// </summary>
+    private async Task<TimeSpan?> RecoverableDurationAsync(string video, RecordingManifest manifest)
+    {
+        if (manifest.Completed) return manifest.Elapsed;
+
+        foreach (var track in manifest.AudioTracks)
+        {
+            try
+            {
+                if (File.Exists(track.Path)) WavFileWriter.Repair(track.Path);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                Log.Error($"音声を直せませんでした：{track.Path}", ex);
+            }
+        }
+
+        TimeSpan? probed = null;
+        if (await _services.Ffmpeg is { } ffmpeg)
+        {
+            try
+            {
+                probed = await FfmpegMediaInfo.DurationAsync(ffmpeg.Path, video);
+            }
+            catch (Exception ex)
+            {
+                Log.Error("残っていた録画の長さを読めませんでした", ex);
+            }
+        }
+        // ffmpeg が無いときは記録した経過時間で代える（書き出しはできないが、プレビューで確かめられる）。
+        return probed is { } p && p > TimeSpan.Zero ? p : manifest.Elapsed;
+    }
+
+    private static string FormatLength(TimeSpan t) =>
+        t.TotalHours >= 1 ? t.ToString(@"h\:mm\:ss") : $"{(int)t.TotalMinutes}:{t.Seconds:00}";
 
     private void ShowPreview(RecordingResult result)
     {
@@ -122,7 +270,7 @@ public sealed class AppController
         preview.Discarded += (_, _) =>
         {
             _services.TempStore.Delete(result);
-            ShowLauncher();
+            ShowLauncherAfterRecording();
         };
         preview.Show();
         preview.Activate();
@@ -134,7 +282,7 @@ public sealed class AppController
         done.Closed += (_, _) =>
         {
             if (done.ExitRequested) _app.Shutdown();
-            else ShowLauncher();
+            else ShowLauncherAfterRecording();
         };
         done.Show();
         done.Activate();
@@ -143,6 +291,6 @@ public sealed class AppController
     public static void ShowError(string message, Exception? ex = null)
     {
         Log.Error(message, ex);
-        MessageBox.Show(message, "Tottepeta", MessageBoxButton.OK, MessageBoxImage.Warning);
+        ErrorDialog.Show(message);
     }
 }
