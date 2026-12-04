@@ -43,10 +43,10 @@ public partial class CompletionWindow : Window
         Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{_path}\"") { UseShellExecute = true });
     }
 
-    /// <summary>「アプリ終了」で閉じた。それ以外の閉じ方はランチャー（トップ画面）へ戻る。</summary>
+    /// <summary>「アプリ終了」で閉じた。それ以外の閉じ方はランチャー（ホーム）へ戻る。</summary>
     public bool ExitRequested { get; private set; }
 
-    private void OnBackToTop(object sender, RoutedEventArgs e) => Close();
+    private void OnBackToHome(object sender, RoutedEventArgs e) => Close();
 
     private void OnExit(object sender, RoutedEventArgs e)
     {
