@@ -1,5 +1,6 @@
-# v* のタグを push すると、3通りの ffmpeg 同梱（なし / LGPL / GPL）× ポータブル・インストーラーを作り、下書きのリリースに置く。
+# v* のタグを push すると、LGPL 版の ffmpeg を同梱したポータブル zip とインストーラーを作り、下書きのリリースに置く。
 # 同梱する ffmpeg は ffmpeg-deps ワークフローで作ったもので、build/ffmpeg/deps.json の SHA256 で照合する。
+# ffmpeg のソース一式は ffmpeg-deps リリースに置いたままにし、アプリのリリースからはリンクで案内する（その deps リリースは消さない）。
 name: release
 
 on:
@@ -35,6 +36,7 @@ jobs:
         run: dotnet test tests/Tottepeta.Core.Tests -c Release
 
       - name: Fetch bundled ffmpeg (pinned)
+        id: deps
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
@@ -42,18 +44,22 @@ jobs:
           $deps = Get-Content build/ffmpeg/deps.json | ConvertFrom-Json
           if (-not $deps.tag) { throw 'build/ffmpeg/deps.json の tag が空です。先に ffmpeg-deps ワークフローを実行してください' }
           New-Item -ItemType Directory -Force deps | Out-Null
-          gh release download $deps.tag --dir deps --pattern 'ffmpeg-*'
+          gh release download $deps.tag --dir deps --pattern 'ffmpeg-lgpl-*'
           foreach ($p in $deps.sha256.PSObject.Properties) {
             $actual = (Get-FileHash (Join-Path deps $p.Name) -Algorithm SHA256).Hash.ToLowerInvariant()
             if ($actual -ne $p.Value.ToLowerInvariant()) { throw "SHA256 が一致しません: $($p.Name)" }
           }
+          # ソース一式の入手先。リリースが実在することを確かめてから使う。
+          gh release view $deps.tag --json tagName | Out-Null
+          if ($LASTEXITCODE -ne 0) { throw "ffmpeg-deps リリースが見つかりません: $($deps.tag)" }
+          "source_url=${{ github.server_url }}/${{ github.repository }}/releases/tag/$($deps.tag)" >> $env:GITHUB_OUTPUT
 
       - name: Install Inno Setup
         shell: pwsh
         run: |
           if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) { choco install innosetup -y --no-progress }
 
-      - name: Publish once, package three variants
+      - name: Publish and package
         shell: pwsh
         run: |
           $v = '${{ steps.version.outputs.value }}'
@@ -61,17 +67,13 @@ jobs:
           dotnet publish src/Tottepeta.App -c Release -r win-x64 --self-contained `
             -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=none -p:Version=$v -o $publish
           if ($LASTEXITCODE -ne 0) { throw 'publish failed' }
-          ./build/package.ps1 -Version $v -Variant none -PublishDir $publish -Installer
-          ./build/package.ps1 -Version $v -Variant lgpl -PublishDir $publish -FfmpegZip deps/ffmpeg-lgpl-win64.zip -Installer
-          ./build/package.ps1 -Version $v -Variant gpl -PublishDir $publish -FfmpegZip deps/ffmpeg-gpl-win64.zip -Installer
+          ./build/package.ps1 -Version $v -PublishDir $publish -FfmpegZip deps/ffmpeg-lgpl-win64.zip -FfmpegSourceUrl '${{ steps.deps.outputs.source_url }}' -Installer
 
       - name: Collect release files
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force dist | Out-Null
           Copy-Item artifacts/Tottepeta-*.zip, artifacts/Tottepeta-*.exe dist
-          # 同梱した ffmpeg のソース（GPL / LGPL のソース提供）。同梱版と同じリリースに置く。
-          Copy-Item deps/ffmpeg-lgpl-sources.tar, deps/ffmpeg-gpl-sources.tar dist
           Push-Location dist
           # 改行は LF にする（Set-Content の CRLF だと sha256sum -c がファイル名に CR が付いたものとして読み、照合に失敗する）。
           $sums = Get-ChildItem -File | ForEach-Object { "{0}  {1}`n" -f (Get-FileHash $_ -Algorithm SHA256).Hash.ToLowerInvariant(), $_.Name }
@@ -88,13 +90,11 @@ jobs:
           $notes = @"
           ## ダウンロード
 
-          | | ポータブル版 | インストーラー版 |
-          |---|---|---|
-          | **おすすめ**（ffmpeg 同梱・最も高画質、GPL） | Tottepeta-$v-portable-gpl.zip | Tottepeta-$v-setup-gpl.exe |
-          | ffmpeg 同梱（LGPL。GPU / Windows 標準のエンコーダで書き出し） | Tottepeta-$v-portable-lgpl.zip | Tottepeta-$v-setup-lgpl.exe |
-          | ffmpeg なし（自分で入れた ffmpeg を使う。例：winget install Gyan.FFmpeg） | Tottepeta-$v-portable.zip | Tottepeta-$v-setup.exe |
+          | ポータブル版 | インストーラー版 |
+          |---|---|
+          | Tottepeta-$v-portable.zip | Tottepeta-$v-setup.exe |
 
-          どの版も管理者権限は要りません。同梱の有無に関わらず、使える ffmpeg を確かめて書き出し方を決めます（足りないときだけ画面で知らせます）。
-          同梱した ffmpeg のソースは ffmpeg-gpl-sources.tar / ffmpeg-lgpl-sources.tar にあります。
+          どちらも ffmpeg（LGPL 版）を同梱しており、管理者権限は要りません。書き出しは GPU / Windows 標準のエンコーダで行います。
+          同梱した ffmpeg のソースコード一式は ${{ steps.deps.outputs.source_url }} の ffmpeg-lgpl-sources.tar にあります。
           "@
           gh release create "v$v" dist/* --draft --title "Tottepeta $v" --notes $notes

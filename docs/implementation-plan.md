@@ -147,7 +147,7 @@ UI結合前にテストで固めておく価値が高い。
 - [x] `IHardwareEncoderProbe` によるlibx264自動フォールバック（`-preset veryfast`、UI表示なし）
       — HW 判定は実装済み（AMDh264Encoder を検出）。Stage1 の代替は MF 標準ソフトウェアエンコーダ（§5.2-4）
 - [x] ポータブルzipビルド（単一exe + 隣接ffmpeg + ライセンス表記ファイル）
-      — `build/package.ps1` と `release` ワークフローで 3 通り（ffmpeg なし / LGPL / GPL）を作る。v0.1.0 の下書きのリリースに zip・インストーラーが揃っている（§5.2-12）
+      — `build/package.ps1` と `release` ワークフローで LGPL 版同梱の zip・インストーラーを作る（§5.2-13。以前は 3 通り）。v0.1.0 の下書きのリリースに zip・インストーラーが揃っている（§5.2-12）
 - [ ] 非機能要件の実測（起動2秒以内、CPU使用率、管理者権限不要の確認）
       — 起動 初回1.8s / 2回目以降0.5s、録画中 CPU 2.5%（3440×1440）、asInvoker・レジストリ不使用・通信なし。標準ユーザーでの確認は手動
 
@@ -255,7 +255,14 @@ UI結合前にテストで固めておく価値が高い。
    - **実機確認**：AMF・MF とも 60 秒は画質基準のまま、5 分・メール用は段階 36〜38 に下げて 8.2〜8.3MB（上限 10MB）に収まった。予想サイズの解析は同じエンコーダで行う
    - **同梱する ffmpeg**：`build/ffmpeg/build.sh`（Ubuntu + mingw-w64 のクロスビルド、静的リンク）で、書き出しに使う機能だけを有効にする（`--disable-everything --disable-autodetect`、`--enable-nonfree` は使わない）。LGPL 版は MF / AMF / NVENC / QSV、GPL 版はさらに libx264。版は `build/ffmpeg/versions.env` で固定（ffmpeg 8.1.3、x264 stable、nv-codec-headers n12.1.14.0 = NVIDIA ドライバ 531 以降、AMF v1.5.2、libvpl v2.17.0）
    - **ワークフロー**：`ffmpeg-deps`（手動実行）で2通りをビルドし、Windows で機能を確かめてから、zip とソース一式（ffmpeg の tarball、部品の git アーカイブ、ビルドスクリプト）を `ffmpeg-deps-*` リリースに置く。`release`（`v*` タグ）はテスト → 1度だけ publish → 3通りを zip とインストーラー（Inno Setup、管理者権限なし）にして、同梱した ffmpeg のソースと SHA256SUMS を添えて下書きのリリースを作る。同梱する ffmpeg は `build/ffmpeg/deps.json` の SHA256 で照合する
-   - **確認状況**：ffmpeg のクロスビルドと両ワークフローは GitHub 上で成功した（`ffmpeg-deps` は 2026-09-23 に `ffmpeg-deps-8.1.3-r5` を作成、`release` は 2026-11-07 に v0.1.0 で成功）。v0.1.0 の下書きのリリースに、zip 3 通り・インストーラー 3 通り・同梱した ffmpeg のソース 2 通り・SHA256SUMS が揃っている。インストーラーを実際に入れての動作確認はまだ。コード署名はまだ無い（SmartScreen の警告が出る）
+   - **確認状況**（§5.2-13 で 1 通りに変更する前の記録）：ffmpeg のクロスビルドと両ワークフローは GitHub 上で成功した（`ffmpeg-deps` は 2026-09-23 に `ffmpeg-deps-8.1.3-r5` を作成、`release` は 2026-11-07 に v0.1.0 で成功）。v0.1.0 の下書きのリリースに、zip 3 通り・インストーラー 3 通り・同梱した ffmpeg のソース 2 通り・SHA256SUMS が揃っている。インストーラーを実際に入れての動作確認はまだ。コード署名はまだ無い（SmartScreen の警告が出る）
+13. **配布を LGPL 版同梱の 1 通りに絞る（2026-12-05 決定。§5.2-12 の 3 通りを置き換える）**：配る物はポータブル zip とインストーラーの 2 つ（＋SHA256SUMS）だけにする。種類が多く選びにくかったため。
+   - **GPL 版をやめた理由**：自分たちで H.264 エンコーダ（x264）を配る形を避けたい（H.264 の特許処理はエンコーダを持つ Microsoft / GPU の各社に任せる）。画面録画の共有が目的で、libx264 ほどの画質は求めない。同じ画質に要る容量は約 2.5〜3 倍、容量の上限がある書き出しでは作り直し（最大 3 回）で時間が延びることがある（§5.2-12 の較正）
+   - **ffmpeg なし版をやめた理由**：同梱版でも `TOTTEPETA_FFMPEG` で別の ffmpeg を指定できる
+   - **選び方を変更**：環境変数 `TOTTEPETA_FFMPEG` → 同梱 → PATH の順に確かめ、最初に書き出せたものを使う。libx264 のある ffmpeg を優先する処理はやめた（PATH に入れた ffmpeg で動きが変わらないようにする）。PATH は同梱が無いとき（開発中）のためだけに残る。指定した ffmpeg に libx264 があれば、これまでどおり libx264 で書き出す
+   - **知らせ方を変更**：「libx264 が無いので画質が下がる」の帯は出さない（同梱版では常に出てしまうため）。書き出せないときの案内は「入れ直すか `TOTTEPETA_FFMPEG` で指定」に変えた
+   - **ソースの提供**：`ffmpeg-lgpl-sources.tar` はアプリのリリースに写さず、`build/ffmpeg/deps.json` が指す `ffmpeg-deps-*` リリースに置いたままにする。その URL をリリースノートと同梱の `ffmpeg\README.txt` の末尾に書く（`package.ps1 -FfmpegSourceUrl`）。**アプリのリリースが参照している `ffmpeg-deps-*` リリースは消さない**（LGPL のソース提供が切れる）
+   - **ffmpeg-deps**：LGPL 版だけをビルドする。`build.sh gpl` は残すが使わない。既存の `ffmpeg-deps-8.1.3-r5` には GPL 版も入っているが、release は `ffmpeg-lgpl-*` だけを取り込む
 
 
 ### 5.3 `dev` ブランチの M0 記録との統合（2026-09-24）
