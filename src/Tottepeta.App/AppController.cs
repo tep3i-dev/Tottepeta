@@ -35,6 +35,7 @@ public sealed class AppController
             _launcher.WindowRequested += (_, _) => Run(PickWindow);
             _launcher.RegionRequested += (_, _) => Run(PickRegion);
             _launcher.MonitorRequested += (_, _) => Run(PickMonitor);
+            _launcher.AboutRequested += (_, _) => new AboutWindow(_services) { Owner = _launcher }.ShowDialog();
             _launcher.Closed += (_, _) => _app.Shutdown();
         }
         _launcher.Show();
@@ -89,14 +90,16 @@ public sealed class AppController
         // 高 DPI の画面は、書き出しで 100% 相当まで縮められるよう拡大率を覚えておく。
         double displayScale = CaptureTargetEnumerator.DisplayScale(target);
         RecordingManifest manifest;
+        // 「自動で録画を開始する」を切っていれば、一時停止で開いて録画バーの「録画開始」を待つ。
+        bool waitForStart = !_services.Settings.AutoStartRecording;
         try
         {
             session = _services.CreateRecordingSession(target);
-            session.Pipeline.Start(target, videoPath);
+            session.Pipeline.Start(target, videoPath, startPaused: waitForStart);
             var size = session.Pipeline.VideoSize;
             manifest = new RecordingManifest(size.Width, size.Height, displayScale, session.Pipeline.AudioTracks,
                 DateTime.UtcNow, Environment.ProcessId, CrashGuard.CurrentProcessStartedUtc);
-            Log.Info($"録画開始：{Describe(target)} {size.Width}x{size.Height}（拡大率 {displayScale:0.##}）"
+            Log.Info($"{(waitForStart ? "録画の準備（開始待ち）" : "録画開始")}：{Describe(target)} {size.Width}x{size.Height}（拡大率 {displayScale:0.##}）"
                 + $" 音声 {(manifest.AudioTracks.Count == 0 ? "なし" : string.Join("・", manifest.AudioTracks.Select(t => t.Source)))}"
                 + $" → {videoPath}");
         }
@@ -115,14 +118,22 @@ public sealed class AppController
             (_, _) => SaveManifest(manifest with { Elapsed = pipeline.Elapsed }, videoPath), Dispatcher.CurrentDispatcher);
         manifestTick.Start();
 
-        var overlay = new RecordingOverlayWindow(session, target);
+        var overlay = new RecordingOverlayWindow(session, target, waitForStart);
         overlay.Finished += (_, result) =>
         {
             manifestTick.Stop();
             session.Pipeline.Dispose();
             if (result is null)
             {
-                Log.Info("録画を保存できませんでした（中間ファイルは次の起動で復元を試みます）");
+                if (pipeline.Elapsed <= TimeSpan.Zero)
+                {
+                    // 何も録れていない（開始前に取りやめた等）。中間ファイルは残さない。
+                    _services.TempStore.Delete(new RecordingResult(videoPath, TimeSpan.Zero, pipeline.VideoSize, []));
+                }
+                else
+                {
+                    Log.Info("録画を保存できませんでした（中間ファイルは次の起動で復元を試みます）");
+                }
                 ShowLauncher();
                 return;
             }

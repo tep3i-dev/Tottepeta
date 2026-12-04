@@ -25,18 +25,24 @@ public partial class RecordingOverlayWindow : Window
     private RecordingFrameWindow? _frame;
     private bool _stopping;
 
-    public RecordingOverlayWindow(RecordingSession session, CaptureTarget target)
+    /// <summary>「録画開始」を待っている（パイプラインは一時停止の状態で開いてある）。</summary>
+    private bool _waiting;
+
+    /// <param name="waitForStart">すぐには録らず、「録画開始」ボタンかホットキーを待つ（パイプラインは一時停止で開始済みのこと）。</param>
+    public RecordingOverlayWindow(RecordingSession session, CaptureTarget target, bool waitForStart = false)
     {
         _session = session;
         _pipeline = session.Pipeline;
         _target = target;
+        _waiting = waitForStart;
         InitializeComponent();
+        if (_waiting) ShowWaiting();
 
         MicRow.Visibility = session.Microphone is null ? Visibility.Collapsed : Visibility.Visible;
         SystemRow.Visibility = session.SystemAudio is null ? Visibility.Collapsed : Visibility.Visible;
         Meters.Visibility = session.Microphone is null && session.SystemAudio is null ? Visibility.Collapsed : Visibility.Visible;
 
-        _tick = new DispatcherTimer(TimeSpan.FromMilliseconds(200), DispatcherPriority.Normal, (_, _) => Refresh(), Dispatcher);
+        _tick = new DispatcherTimer(TimeSpan.FromMilliseconds(200), DispatcherPriority.Normal, (_, _) => { if (!_waiting) Refresh(); }, Dispatcher);
         _meterTick = new DispatcherTimer(MeterInterval, DispatcherPriority.Render, (_, _) => RefreshMeters(), Dispatcher);
         _pipeline.TargetLost += (_, _) => Dispatcher.BeginInvoke(Stop);
         _pipeline.Faulted += (_, _) => Dispatcher.BeginInvoke(Stop);
@@ -92,6 +98,8 @@ public partial class RecordingOverlayWindow : Window
         handled = true;
         switch ((int)wParam)
         {
+            // 待機中は同じキーで録画を始める（始めたあとは停止）。
+            case HotKeyStop when _waiting: BeginRecording(); break;
             case HotKeyStop: Stop(); break;
             case HotKeyPause: TogglePause(); break;
         }
@@ -147,9 +155,40 @@ public partial class RecordingOverlayWindow : Window
 
     private void OnStop(object sender, RoutedEventArgs e) => Stop();
 
+    private void OnStart(object sender, RoutedEventArgs e) => BeginRecording();
+
+    private void OnCancel(object sender, RoutedEventArgs e) => Stop();
+
+    private void ShowWaiting()
+    {
+        Title = "Tottepeta - 録画待機中";
+        Dot.Fill = System.Windows.Media.Brushes.Gray;
+        ElapsedText.Text = "待機中";
+        StartButton.Visibility = Visibility.Visible;
+        CancelButton.Visibility = Visibility.Visible;
+        PauseButton.Visibility = Visibility.Collapsed;
+        StopButton.Visibility = Visibility.Collapsed;
+    }
+
+    /// <summary>待機中から録画を始める。</summary>
+    private void BeginRecording()
+    {
+        if (!_waiting || _stopping) return;
+        _waiting = false;
+        _pipeline.Resume();
+        Log.Info("録画開始（待機から）");
+        Title = "Tottepeta - 録画中";
+        Dot.Fill = (System.Windows.Media.Brush)FindResource("Record");
+        StartButton.Visibility = Visibility.Collapsed;
+        CancelButton.Visibility = Visibility.Collapsed;
+        PauseButton.Visibility = Visibility.Visible;
+        StopButton.Visibility = Visibility.Visible;
+        Refresh();
+    }
+
     private void TogglePause()
     {
-        if (_stopping) return;
+        if (_stopping || _waiting) return;
         _pipeline.TogglePause();
         Refresh();
     }
@@ -168,11 +207,18 @@ public partial class RecordingOverlayWindow : Window
         WindowInterop.UnregisterHotKeyId(hwnd, HotKeyPause);
 
         RecordingResult? result = null;
+        CancelButton.IsEnabled = StartButton.IsEnabled = false;
         try
         {
             // エンコーダの確定処理は時間がかかることがあるため UI スレッドを塞がない。
             result = await Task.Run(_pipeline.Stop);
-            if (result.Duration <= TimeSpan.Zero)
+            if (_waiting)
+            {
+                // 始める前に取りやめた。
+                Log.Info("録画を取りやめました（開始前）");
+                result = null;
+            }
+            else if (result.Duration <= TimeSpan.Zero)
             {
                 AppController.ShowError("録画できませんでした。画面の内容を取得できませんでした。");
                 result = null;

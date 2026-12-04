@@ -37,6 +37,14 @@ public sealed class UserSettings : INotifyPropertyChanged
         }
     }
 
+    /// <summary>
+    /// 録画範囲を選んだらすぐ録り始めるか。切ると録画バーが「待機中」になり、「録画開始」ボタンかホットキーで始める。
+    /// </summary>
+    public bool AutoStartRecording { get; set; } = true;
+
+    /// <summary>ランチャーを常に他のウィンドウの手前に出すか。</summary>
+    public bool LauncherTopmost { get; set; }
+
     /// <summary>最後に保存したフォルダ。保存ダイアログの初期位置に使う。</summary>
     public string? LastSaveFolder { get; set; }
 
