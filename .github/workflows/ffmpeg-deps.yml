@@ -1,4 +1,4 @@
-# 同梱用の ffmpeg（LGPL 版 / GPL 版）を最小構成でビルドし、ソース一式と一緒に「ffmpeg-deps-*」リリースに置く。
+# 同梱用の ffmpeg（LGPL 版）を最小構成でビルドし、ソース一式と一緒に「ffmpeg-deps-*」リリースに置く。
 # アプリのリリース（release.yml）は、ここで作ったファイルを build/ffmpeg/deps.json の SHA256 で照合して使う。
 # 版を変えるときは build/ffmpeg/versions.env を直してこのワークフローを手動で実行し、出来た SHA256SUMS を deps.json に写す。
 name: ffmpeg-deps
@@ -13,10 +13,9 @@ jobs:
   build:
     runs-on: ubuntu-24.04
     strategy:
-      # 片方が失敗しても、もう片方の結果（ログ）が得られるように止めない。
-      fail-fast: false
+      # GPL 版（build.sh gpl）は 2026-12 から配布しない（docs/implementation-plan.md §5.2-13）。
       matrix:
-        variant: [lgpl, gpl]
+        variant: [lgpl]
     steps:
       - uses: actions/checkout@v4
 
@@ -54,7 +53,7 @@ jobs:
     runs-on: windows-latest
     strategy:
       matrix:
-        variant: [lgpl, gpl]
+        variant: [lgpl]
     steps:
       - uses: actions/download-artifact@v4
         with:
@@ -68,17 +67,12 @@ jobs:
           $flt = & $ff -hide_banner -filters | Out-String
           $help = & $ff -hide_banner -h full | Out-String
           foreach ($e in 'aac', 'h264_mf', 'h264_amf', 'h264_nvenc', 'h264_qsv') { if ($enc -notmatch "\s$e\s") { throw "missing encoder $e" } }
-          if ('${{ matrix.variant }}' -eq 'gpl' -and $enc -notmatch '\slibx264\s') { throw 'missing libx264' }
-          if ('${{ matrix.variant }}' -eq 'lgpl' -and $enc -match '\slibx264\s') { throw 'LGPL build must not contain libx264' }
+          if ($enc -match '\slibx264\s') { throw 'LGPL build must not contain libx264' }
           foreach ($f in 'fps', 'crop', 'scale', 'overlay', 'sendcmd', 'format', 'pan', 'amix', 'aresample', 'aformat') { if ($flt -notmatch "\s$f\s") { throw "missing filter $f" } }
           if ($help -notmatch '-stats_enc_post') { throw 'missing -stats_enc_post' }
-          if ((& $ff -hide_banner -version | Out-String) -match 'enable-nonfree') { throw 'nonfree build is not distributable' }
-          if ('${{ matrix.variant }}' -eq 'gpl') {
-            # 実際に書けるか（生の映像を渡して H.264 + MP4 にする）
-            [IO.File]::WriteAllBytes("$PWD/frames.yuv", (New-Object byte[] (256 * 144 * 3 / 2 * 12)))
-            & $ff -hide_banner -v error -f rawvideo -pix_fmt nv12 -s 256x144 -r 24 -i frames.yuv -c:v libx264 -crf 23 -f mp4 out.mp4
-            if ($LASTEXITCODE -ne 0 -or (Get-Item out.mp4).Length -le 0) { throw 'libx264 encode failed' }
-          }
+          $ver = & $ff -hide_banner -version | Out-String
+          if ($ver -match 'enable-nonfree') { throw 'nonfree build is not distributable' }
+          if ($ver -match 'enable-gpl') { throw 'LGPL build must not be configured with --enable-gpl' }
           "ok: $((Get-Item $ff).Length / 1MB) MB"
 
   release:
@@ -101,4 +95,4 @@ jobs:
           (cd dist && sha256sum * > SHA256SUMS)
           cat dist/SHA256SUMS
           gh release create "$tag" dist/* --title "$tag" --prerelease \
-            --notes "Tottepeta に同梱する ffmpeg ${FFMPEG_VERSION}（LGPL 版 / GPL 版）とそのソース一式。アプリのリリースは build/ffmpeg/deps.json でこのリリースを指定する。"
+            --notes "Tottepeta に同梱する ffmpeg ${FFMPEG_VERSION}（LGPL 版）とそのソース一式。アプリのリリースは build/ffmpeg/deps.json でこのリリースを指定する。"

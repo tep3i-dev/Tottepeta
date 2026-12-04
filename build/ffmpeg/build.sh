@@ -143,7 +143,7 @@ CONFIGURE_LINE="$(sed -n 's/^#define FFMPEG_CONFIGURATION "\(.*\)"$/\1/p' config
   echo "Tottepeta 本体とは別の実行ファイルで、Tottepeta は子プロセスとして起動するだけです。"
   echo
   echo "この ffmpeg.exe を作ったソースコード一式（ffmpeg、同梱した部品、ビルドスクリプト）は、"
-  echo "同じ GitHub Release の ffmpeg-$VARIANT-sources.tar から入手できます。"
+  echo "この ffmpeg を作った ffmpeg-deps の GitHub Release にある ffmpeg-$VARIANT-sources.tar から入手できます（入手先の URL は末尾に記載）。"
   echo
   echo "部品: ffmpeg $FFMPEG_VERSION / nv-codec-headers $NV_CODEC_HEADERS_TAG / AMF $AMF_TAG / libvpl $LIBVPL_TAG"
   [[ "$VARIANT" == gpl ]] && echo "      x264 $X264_COMMIT"

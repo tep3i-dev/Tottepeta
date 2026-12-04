@@ -27,24 +27,20 @@ dotnet test tests/Tottepeta.Core.Tests
 dotnet run --project src/Tottepeta.App
 ```
 
-書き出しには ffmpeg が必要です。exe の隣の `ffmpeg\ffmpeg.exe`（同梱版）、環境変数 `TOTTEPETA_FFMPEG`、PATH の順に探し、
-機能（libx264 / GPU / Windows 標準のエンコーダ）を確かめてから書き出し方を決めます。libx264 のある ffmpeg を最優先します。
+書き出しには ffmpeg が必要です。環境変数 `TOTTEPETA_FFMPEG`、exe の隣の `ffmpeg\ffmpeg.exe`（同梱）、PATH の順に探し、
+最初に書き出せたものを使います（エンコーダは GPU / Windows 標準。指定した ffmpeg に libx264 があればそれを使う）。開発中は PATH の ffmpeg が使われます。
 
 ### 配布（GitHub Releases）
 
-`v*` のタグを push すると `release` ワークフローが、ffmpeg の同梱3通り × ポータブル zip・インストーラーを下書きのリリースに置きます。
-
-| 版 | 同梱する ffmpeg | 書き出し |
-|---|---|---|
-| `-gpl`（おすすめ） | GPL 版（libx264 入り） | 最も高画質（画質基準＋上限時は2パス） |
-| `-lgpl` | LGPL 版 | GPU / Windows 標準のエンコーダ（同じ容量では画質が下がる） |
-| （なし） | なし | ユーザーが入れた ffmpeg（例：`winget install Gyan.FFmpeg`） |
+`v*` のタグを push すると `release` ワークフローが、LGPL 版の ffmpeg を同梱したポータブル zip（`Tottepeta-<版>-portable.zip`）と
+インストーラー（`Tottepeta-<版>-setup.exe`）を下書きのリリースに置きます。ffmpeg のソース一式は `ffmpeg-deps-*` リリースに置いたままにし、
+リリースノートと `ffmpeg\README.txt` から URL で案内します（参照している `ffmpeg-deps-*` リリースは消さないこと）。
 
 同梱する ffmpeg は、先に `ffmpeg-deps` ワークフロー（手動実行）で最小構成をビルドしてリリースに置き、そのタグと SHA256 を `build/ffmpeg/deps.json` に書きます。
 版は `build/ffmpeg/versions.env` で固定しています。手元で作る場合:
 
 ```
-pwsh build/package.ps1 -Version 0.1.0 -Variant gpl -FfmpegZip <ffmpeg-gpl-win64.zip> -Installer
+pwsh build/package.ps1 -Version 0.1.0 -FfmpegZip <ffmpeg-lgpl-win64.zip> -FfmpegSourceUrl <ffmpeg-deps リリースの URL> -Installer
 ```
 
 ## 依存ライブラリ
