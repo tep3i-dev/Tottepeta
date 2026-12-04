@@ -8,7 +8,7 @@ namespace Tottepeta.App.Services;
 /// </summary>
 public static class FfmpegNotice
 {
-    private const string InstallHint = "ffmpeg 同梱版の Tottepeta を使うか、ffmpeg を入れてください（例：winget install Gyan.FFmpeg）。";
+    private const string InstallHint = "Tottepeta を入れ直すか、環境変数 TOTTEPETA_FFMPEG で使う ffmpeg を指定してください。";
 
     public static string? For(FfmpegCapabilities? ffmpeg)
     {
@@ -23,21 +23,10 @@ public static class FfmpegNotice
             return $"見つかった ffmpeg（{ffmpeg.Path}）では書き出せません：{reason}。" + InstallHint;
         }
 
-        var notes = new List<string>();
-        if (ffmpeg.Encoder != VideoEncoder.X264)
-            notes.Add($"libx264 を含む ffmpeg が無いため、{EncoderName(ffmpeg.Encoder!.Value)}で書き出します。同じ容量では画質がやや下がります");
+        // 同梱版（LGPL）は GPU / Windows 標準のエンコーダで書き出すのが通常なので、エンコーダの種類では知らせない。
         if (!ffmpeg.HasEncodeStats)
-            notes.Add("ffmpeg が古いため予想サイズを出せません（6.1 以降で表示されます）。容量の上限は書き出し後に確かめて守ります");
-        return notes.Count == 0 ? null : string.Join("。", notes) + "。";
+            return "ffmpeg が古いため予想サイズを出せません（6.1 以降で表示されます）。容量の上限は書き出し後に確かめて守ります。";
+        return null;
     }
 
-    public static string EncoderName(VideoEncoder encoder) => encoder switch
-    {
-        VideoEncoder.X264 => "libx264",
-        VideoEncoder.Nvenc => "NVIDIA の GPU エンコーダ",
-        VideoEncoder.Qsv => "Intel の GPU エンコーダ",
-        VideoEncoder.Amf => "AMD の GPU エンコーダ",
-        VideoEncoder.MediaFoundation => "Windows 標準のエンコーダ",
-        _ => encoder.ToString(),
-    };
 }

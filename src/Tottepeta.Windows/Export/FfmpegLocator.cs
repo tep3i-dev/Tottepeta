@@ -1,15 +1,15 @@
 namespace Tottepeta.Windows.Export;
 
 /// <summary>
-/// ffmpeg の候補を探す。配布物は「exe の隣に ffmpeg\ffmpeg.exe」を同梱する版と同梱しない版があり、
-/// 同梱が無ければ環境変数 TOTTEPETA_FFMPEG と PATH（ユーザーが入れた ffmpeg）も使う。
-/// どれを使うかは機能を確かめてから決める（<see cref="FfmpegProbe"/>）。
+/// ffmpeg の候補を探す。配布物は「exe の隣に ffmpeg\ffmpeg.exe」（LGPL 版）を同梱する。
+/// 環境変数 TOTTEPETA_FFMPEG で指定されていればそれを最優先し、同梱が無いとき（開発中など）だけ PATH も使う。
+/// 前から順に、書き出せるものを使う（<see cref="FfmpegProbe"/>）。
 /// </summary>
 public static class FfmpegLocator
 {
     public const string EnvironmentVariable = "TOTTEPETA_FFMPEG";
 
-    /// <summary>見つかった順（同梱 → 環境変数 → PATH）。同じファイルは1度だけ。</summary>
+    /// <summary>優先する順（環境変数 → 同梱 → PATH）。同じファイルは1度だけ。</summary>
     public static IReadOnlyList<(string Path, bool IsBundled)> Candidates()
     {
         var list = new List<(string, bool)>();
@@ -26,9 +26,9 @@ public static class FfmpegLocator
         }
 
         string baseDir = AppContext.BaseDirectory;
+        Add(Environment.GetEnvironmentVariable(EnvironmentVariable), false);
         Add(System.IO.Path.Combine(baseDir, "ffmpeg", "ffmpeg.exe"), true);
         Add(System.IO.Path.Combine(baseDir, "ffmpeg.exe"), true);
-        Add(Environment.GetEnvironmentVariable(EnvironmentVariable), false);
         foreach (var dir in (Environment.GetEnvironmentVariable("PATH") ?? "").Split(System.IO.Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries))
             Add(System.IO.Path.Combine(dir.Trim('"'), "ffmpeg.exe"), false);
         return list;

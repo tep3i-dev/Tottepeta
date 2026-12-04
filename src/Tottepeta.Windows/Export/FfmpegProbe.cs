@@ -8,8 +8,8 @@ namespace Tottepeta.Windows.Export;
 
 /// <summary>
 /// 見つかった ffmpeg の機能を確かめ、書き出しに使うものを選ぶ。
-/// libx264 のある ffmpeg を最優先し（同梱が LGPL 版でも、ユーザーが GPL 版を入れていればそちらを使う）、
-/// 無ければ GPU / Windows 標準のエンコーダが使えるものを使う。
+/// 候補（<see cref="FfmpegLocator"/>）を前から順に確かめ、最初に書き出せたものを使う。
+/// 利用者の環境（PATH に入れた ffmpeg など）で動きが変わらないよう、エンコーダの良し悪しで候補を選び直さない。
 /// GPU のエンコーダは一覧に載っていても GPU が無ければ使えないため、数フレームの試し書きで確かめる。
 /// 結果はファイルの大きさと更新日時をキーに保存し、次回からは確かめ直さない。
 /// </summary>
@@ -46,14 +46,11 @@ public sealed class FfmpegProbe
                 }
             }
             probed.Add(caps with { IsBundled = bundled });
-            // libx264 のある ffmpeg が見つかれば、それより良いものは無い。
-            if (caps.CanExport && caps.Encoder == VideoEncoder.X264) break;
+            if (caps.CanExport) break;
         }
         SaveCache(cache);
 
-        var selected = probed.FirstOrDefault(c => c.CanExport && c.Encoder == VideoEncoder.X264)
-            ?? probed.FirstOrDefault(c => c.CanExport)
-            ?? probed.FirstOrDefault();
+        var selected = probed.FirstOrDefault(c => c.CanExport) ?? probed.FirstOrDefault();
         // 書き出しに失敗したとき、どの ffmpeg・エンコーダだったかを追えるようにする。
         Log.Info(selected is null
             ? "ffmpeg が見つかりません"
