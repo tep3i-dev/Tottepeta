@@ -3,6 +3,7 @@ using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Threading;
 using Tottepeta.App.Services;
+using Tottepeta.App.Views;
 using Tottepeta.Core.Diagnostics;
 
 namespace Tottepeta.App;
@@ -42,8 +43,7 @@ public partial class App : Application
         {
             // 窓が 1 つも出ないまま残らないよう、知らせて終わる。
             Log.Error("起動に失敗", ex);
-            MessageBox.Show("Tottepeta を起動できませんでした。\n詳しい内容はログに記録しました：\n" + Log.FilePath,
-                "Tottepeta", MessageBoxButton.OK, MessageBoxImage.Error);
+            ErrorDialog.Show("Tottepeta を起動できませんでした。\nうまくいかないときは、ログを報告に添えてください。");
             Shutdown(1);
         }
     }
@@ -67,9 +67,7 @@ public partial class App : Application
     {
         Log.Error("画面の処理で未処理の例外", e.Exception);
         e.Handled = true;
-        MessageBox.Show(
-            "予期しないエラーが起きました。操作をやり直してください。\n詳しい内容はログに記録しました：\n" + Log.FilePath,
-            "Tottepeta", MessageBoxButton.OK, MessageBoxImage.Error);
+        ErrorDialog.Show("予期しないエラーが起きました。\n操作をやり直してください。続くときは、ログを報告に添えてください。");
     }
 
     protected override void OnExit(ExitEventArgs e)
