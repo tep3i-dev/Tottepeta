@@ -1,5 +1,6 @@
 using Tottepeta.Core.Capture;
 using Tottepeta.Core.Cursor;
+using Tottepeta.Core.Diagnostics;
 
 namespace Tottepeta.Core.Recording;
 
@@ -60,10 +61,21 @@ public sealed class RecordingPipeline : IDisposable
         _audioInputs = audio ?? [];
         _clock = clock ?? new RecordingClock();
         _freeSpace = freeSpace ?? DriveFreeSpace;
-        _capturer.TargetLost += (_, _) => TargetLost?.Invoke(this, EventArgs.Empty);
+        _capturer.TargetLost += (_, _) =>
+        {
+            Log.Info("録画対象が閉じられました");
+            TargetLost?.Invoke(this, EventArgs.Empty);
+        };
+        _capturer.Failed += (_, ex) => Fail(ex);
     }
 
     public RecordingState State => _state;
+
+    /// <summary>収録している映像の大きさ（<see cref="Start"/> 後）。</summary>
+    public PixelSize VideoSize => _size;
+
+    /// <summary>録音している入力ごとの WAV（<see cref="Start"/> 後）。落ちたときの復元に使う。</summary>
+    public IReadOnlyList<RecordedAudioTrack> AudioTracks => [.. _audioTracks.Select(t => new RecordedAudioTrack(t.Input.Source, t.Path))];
 
     /// <summary>一時停止を除いた経過時間。</summary>
     public TimeSpan Elapsed => _clock.Elapsed;
@@ -314,6 +326,7 @@ public sealed class RecordingPipeline : IDisposable
     private void Fail(Exception ex)
     {
         if (Interlocked.CompareExchange(ref _fault, ex, null) is not null) return;
+        Log.Error("録画を続けられなくなりました", ex);
         Faulted?.Invoke(this, ex);
     }
 

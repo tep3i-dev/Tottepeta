@@ -35,6 +35,7 @@ internal static class MfGuids
     public static readonly Guid MF_READWRITE_ENABLE_HARDWARE_TRANSFORMS = new("a634a91c-822b-41b9-a494-4de4643612b0");
     public static readonly Guid MF_TRANSCODE_CONTAINERTYPE = new("150ff23f-4abc-478b-ac4f-e1916fba1cca");
     public static readonly Guid MFTranscodeContainerType_MPEG4 = new("dc6cd05d-b9d0-40ef-bd35-fa622c1ab28a");
+    public static readonly Guid MFTranscodeContainerType_FMPEG4 = new("9ba876f1-419f-4b77-a1e0-35959d9d4004");
 
     public static readonly Guid MFMediaType_Video = new("73646976-0000-0010-8000-00AA00389B71");
     public static readonly Guid MFMediaType_Audio = new("73647561-0000-0010-8000-00AA00389B71");

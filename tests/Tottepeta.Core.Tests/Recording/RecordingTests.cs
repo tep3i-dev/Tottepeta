@@ -105,6 +105,8 @@ public class RecordingPipelineTests
         public CapturedFrameHandler? Handler;
         public PixelSize Size = new(33, 21); // 奇数サイズ → 偶数に切り下げられること
         public event EventHandler? TargetLost { add { } remove { } }
+        public event EventHandler<Exception>? Failed;
+        public void Fail(Exception ex) => Failed?.Invoke(this, ex);
         public PixelSize Start(CaptureTarget target, CapturedFrameHandler onFrame) { Handler = onFrame; return Size; }
         public void Stop() { }
         public void Dispose() { }
@@ -215,6 +217,27 @@ public class RecordingPipelineTests
         Assert.True(encoder.Closed);
         Assert.Equal(3, encoder.Written);
         Assert.Equal(encoder.End, result.Duration); // 書けたフレームの終端まで。失敗したフレームは含めない
+    }
+
+    [Fact]
+    public void CaptureFailure_IsReportedAsFault_AndStopKeepsTheRecording()
+    {
+        var now = TimeSpan.Zero;
+        var capturer = new FakeCapturer();
+        var encoder = new FakeEncoder();
+        using var pipeline = new RecordingPipeline(capturer, encoder, clock: new RecordingClock(() => now), freeSpace: _ => null);
+        Exception? reported = null;
+        pipeline.Faulted += (_, ex) => reported = ex;
+
+        pipeline.Start(AnyMonitor, "out.mp4");
+        capturer.Emit(1);
+        var error = new InvalidOperationException("device removed");
+        capturer.Fail(error);
+
+        Assert.Same(error, reported);
+        Assert.Same(error, pipeline.Fault);
+        pipeline.Stop();
+        Assert.True(encoder.Closed);
     }
 
     [Fact]

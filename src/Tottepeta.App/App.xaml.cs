@@ -10,6 +10,7 @@ namespace Tottepeta.App;
 public partial class App : Application
 {
     private AppServices? _services;
+    private CrashGuard? _crashGuard;
 
     protected override void OnStartup(StartupEventArgs e)
     {
@@ -22,15 +23,20 @@ public partial class App : Application
             args.SetObserved();
         };
         AppDomain.CurrentDomain.UnhandledException += (_, args) =>
-            Log.Error("未処理の例外（アプリを終了します）", args.ExceptionObject as Exception);
+            Log.Error("未処理の例外（アプリを終了します）。録画中の分は次の起動で復元できます", args.ExceptionObject as Exception);
 
         base.OnStartup(e);
         Log.Info($"起動 {AppVersion.Display}（Windows {Environment.OSVersion.Version}）");
+        _crashGuard = new CrashGuard(Path.Combine(localAppData, "Tottepeta"));
+        _crashGuard.Begin();
         WarnIfOldWindows();
         try
         {
             _services = new AppServices();
-            new AppController(_services, this).ShowLauncher();
+            var controller = new AppController(_services, this);
+            controller.ShowLauncher();
+            // 前回落ちて残った録画があれば、復元するか尋ねる。
+            controller.OfferRecovery();
         }
         catch (Exception ex)
         {
@@ -77,6 +83,8 @@ public partial class App : Application
         {
             Log.Error("中間ファイルの削除に失敗", ex);
         }
+        Log.Info("終了");
+        _crashGuard?.End();
         base.OnExit(e);
     }
 }
