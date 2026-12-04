@@ -3,6 +3,7 @@ using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Threading;
 using Tottepeta.App.Services;
+using Tottepeta.App.Views;
 using Tottepeta.Core.Diagnostics;
 
 namespace Tottepeta.App;
@@ -10,6 +11,7 @@ namespace Tottepeta.App;
 public partial class App : Application
 {
     private AppServices? _services;
+    private CrashGuard? _crashGuard;
 
     protected override void OnStartup(StartupEventArgs e)
     {
@@ -22,22 +24,26 @@ public partial class App : Application
             args.SetObserved();
         };
         AppDomain.CurrentDomain.UnhandledException += (_, args) =>
-            Log.Error("未処理の例外（アプリを終了します）", args.ExceptionObject as Exception);
+            Log.Error("未処理の例外（アプリを終了します）。録画中の分は次の起動で復元できます", args.ExceptionObject as Exception);
 
         base.OnStartup(e);
         Log.Info($"起動 {AppVersion.Display}（Windows {Environment.OSVersion.Version}）");
+        _crashGuard = new CrashGuard(Path.Combine(localAppData, "Tottepeta"));
+        _crashGuard.Begin();
         WarnIfOldWindows();
         try
         {
             _services = new AppServices();
-            new AppController(_services, this).ShowLauncher();
+            var controller = new AppController(_services, this);
+            controller.ShowLauncher();
+            // 前回落ちて残った録画があれば、復元するか尋ねる。
+            controller.OfferRecovery();
         }
         catch (Exception ex)
         {
             // 窓が 1 つも出ないまま残らないよう、知らせて終わる。
             Log.Error("起動に失敗", ex);
-            MessageBox.Show("Tottepeta を起動できませんでした。\n詳しい内容はログに記録しました：\n" + Log.FilePath,
-                "Tottepeta", MessageBoxButton.OK, MessageBoxImage.Error);
+            ErrorDialog.Show("Tottepeta を起動できませんでした。\nうまくいかないときは、ログを報告に添えてください。");
             Shutdown(1);
         }
     }
@@ -61,9 +67,7 @@ public partial class App : Application
     {
         Log.Error("画面の処理で未処理の例外", e.Exception);
         e.Handled = true;
-        MessageBox.Show(
-            "予期しないエラーが起きました。操作をやり直してください。\n詳しい内容はログに記録しました：\n" + Log.FilePath,
-            "Tottepeta", MessageBoxButton.OK, MessageBoxImage.Error);
+        ErrorDialog.Show("予期しないエラーが起きました。\n操作をやり直してください。続くときは、ログを報告に添えてください。");
     }
 
     protected override void OnExit(ExitEventArgs e)
@@ -77,6 +81,8 @@ public partial class App : Application
         {
             Log.Error("中間ファイルの削除に失敗", ex);
         }
+        Log.Info("終了");
+        _crashGuard?.End();
         base.OnExit(e);
     }
 }

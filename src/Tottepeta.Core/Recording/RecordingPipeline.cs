@@ -1,5 +1,6 @@
 using Tottepeta.Core.Capture;
 using Tottepeta.Core.Cursor;
+using Tottepeta.Core.Diagnostics;
 
 namespace Tottepeta.Core.Recording;
 
@@ -60,10 +61,21 @@ public sealed class RecordingPipeline : IDisposable
         _audioInputs = audio ?? [];
         _clock = clock ?? new RecordingClock();
         _freeSpace = freeSpace ?? DriveFreeSpace;
-        _capturer.TargetLost += (_, _) => TargetLost?.Invoke(this, EventArgs.Empty);
+        _capturer.TargetLost += (_, _) =>
+        {
+            Log.Info("録画対象が閉じられました");
+            TargetLost?.Invoke(this, EventArgs.Empty);
+        };
+        _capturer.Failed += (_, ex) => Fail(ex);
     }
 
     public RecordingState State => _state;
+
+    /// <summary>収録している映像の大きさ（<see cref="Start"/> 後）。</summary>
+    public PixelSize VideoSize => _size;
+
+    /// <summary>録音している入力ごとの WAV（<see cref="Start"/> 後）。落ちたときの復元に使う。</summary>
+    public IReadOnlyList<RecordedAudioTrack> AudioTracks => [.. _audioTracks.Select(t => new RecordedAudioTrack(t.Input.Source, t.Path))];
 
     /// <summary>一時停止を除いた経過時間。</summary>
     public TimeSpan Elapsed => _clock.Elapsed;
@@ -80,7 +92,11 @@ public sealed class RecordingPipeline : IDisposable
     /// <summary>録画を止める原因になった例外。無ければ null。</summary>
     public Exception? Fault => Volatile.Read(ref _fault);
 
-    public void Start(CaptureTarget target, string outputPath)
+    /// <param name="startPaused">
+    /// 一時停止の状態で始める（キャプチャ・エンコーダ・音声は開いておき、<see cref="Resume"/> で録り始める）。
+    /// 「自動で録画を開始する」を切ったときの待機に使う。開いておくので、押してから映り始めるまでの遅れが無い。
+    /// </param>
+    public void Start(CaptureTarget target, string outputPath, bool startPaused = false)
     {
         if (_state != RecordingState.Idle) throw new InvalidOperationException($"Cannot start from {_state}.");
 
@@ -106,8 +122,8 @@ public sealed class RecordingPipeline : IDisposable
         _cursor?.Start();
 
         _running = true;
-        _state = RecordingState.Recording;
-        lock (_frameGate) if (_hasFrame) _clock.Start();
+        _state = startPaused ? RecordingState.Paused : RecordingState.Recording;
+        lock (_frameGate) if (_hasFrame && _state == RecordingState.Recording) _clock.Start();
         _pacer = new Thread(PacerLoop) { IsBackground = true, Name = "Tottepeta.Pacer", Priority = ThreadPriority.AboveNormal };
         _pacer.Start();
         foreach (var track in _audioTracks) track.Input.Capturer.Start(pcm => OnAudio(track, pcm));
@@ -149,7 +165,14 @@ public sealed class RecordingPipeline : IDisposable
         _running = false;
         _pacer?.Join();
         _cursor?.Stop();
-        _encoder.Close();
+        try
+        {
+            _encoder.Close();
+        }
+        catch (Exception) when (_lastFrameIndex < 0)
+        {
+            // 1 コマも書いていない（録画開始を待つ間に取りやめた等）。確定するものが無いだけなので失敗にしない。
+        }
 
         var duration = FrameTime(_lastFrameIndex + 1);
         var recorded = new List<RecordedAudioTrack>();
@@ -314,6 +337,7 @@ public sealed class RecordingPipeline : IDisposable
     private void Fail(Exception ex)
     {
         if (Interlocked.CompareExchange(ref _fault, ex, null) is not null) return;
+        Log.Error("録画を続けられなくなりました", ex);
         Faulted?.Invoke(this, ex);
     }
 

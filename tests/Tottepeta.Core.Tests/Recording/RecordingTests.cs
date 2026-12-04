@@ -105,6 +105,8 @@ public class RecordingPipelineTests
         public CapturedFrameHandler? Handler;
         public PixelSize Size = new(33, 21); // 奇数サイズ → 偶数に切り下げられること
         public event EventHandler? TargetLost { add { } remove { } }
+        public event EventHandler<Exception>? Failed;
+        public void Fail(Exception ex) => Failed?.Invoke(this, ex);
         public PixelSize Start(CaptureTarget target, CapturedFrameHandler onFrame) { Handler = onFrame; return Size; }
         public void Stop() { }
         public void Dispose() { }
@@ -215,6 +217,72 @@ public class RecordingPipelineTests
         Assert.True(encoder.Closed);
         Assert.Equal(3, encoder.Written);
         Assert.Equal(encoder.End, result.Duration); // 書けたフレームの終端まで。失敗したフレームは含めない
+    }
+
+    [Fact]
+    public void StartPaused_WritesNothingUntilResumed()
+    {
+        var now = TimeSpan.Zero;
+        var capturer = new FakeCapturer();
+        var encoder = new FakeEncoder();
+        using var pipeline = new RecordingPipeline(capturer, encoder, clock: new RecordingClock(() => now), freeSpace: _ => null);
+
+        pipeline.Start(AnyMonitor, "out.mp4", startPaused: true);
+        capturer.Emit(1);
+        now = TimeSpan.FromSeconds(1);
+        Thread.Sleep(50);
+        Assert.Equal(RecordingState.Paused, pipeline.State);
+        Assert.Equal(TimeSpan.Zero, pipeline.Elapsed);
+        lock (encoder.Frames) Assert.Empty(encoder.Frames);
+
+        pipeline.Resume();
+        now = TimeSpan.FromSeconds(1.5);
+        for (int i = 0; i < 100; i++)
+        {
+            lock (encoder.Frames) if (encoder.Frames.Count > 0) break;
+            Thread.Sleep(10);
+        }
+        var result = pipeline.Stop();
+        lock (encoder.Frames) Assert.Equal(TimeSpan.Zero, encoder.Frames[0].Ts); // 待機した 1 秒は含めない
+        Assert.True(result.Duration > TimeSpan.Zero && result.Duration <= TimeSpan.FromSeconds(0.55));
+    }
+
+    private sealed class NoSamplesEncoder : IRecordingEncoder
+    {
+        public void Open(string outputPath, RecordingFormat format) { }
+        public void WriteVideoFrame(ReadOnlySpan<byte> bgra, int stride, TimeSpan ts, TimeSpan dur) { }
+        public void Close() => throw new InvalidOperationException("no samples processed");
+        public void Dispose() { }
+    }
+
+    [Fact]
+    public void StopBeforeAnyFrame_DoesNotFail_WhenEncoderCannotFinalizeAnEmptyFile()
+    {
+        using var pipeline = new RecordingPipeline(new FakeCapturer(), new NoSamplesEncoder(), clock: new RecordingClock(() => TimeSpan.Zero), freeSpace: _ => null);
+        pipeline.Start(AnyMonitor, "out.mp4", startPaused: true);
+        var result = pipeline.Stop();
+        Assert.Equal(TimeSpan.Zero, result.Duration);
+    }
+
+    [Fact]
+    public void CaptureFailure_IsReportedAsFault_AndStopKeepsTheRecording()
+    {
+        var now = TimeSpan.Zero;
+        var capturer = new FakeCapturer();
+        var encoder = new FakeEncoder();
+        using var pipeline = new RecordingPipeline(capturer, encoder, clock: new RecordingClock(() => now), freeSpace: _ => null);
+        Exception? reported = null;
+        pipeline.Faulted += (_, ex) => reported = ex;
+
+        pipeline.Start(AnyMonitor, "out.mp4");
+        capturer.Emit(1);
+        var error = new InvalidOperationException("device removed");
+        capturer.Fail(error);
+
+        Assert.Same(error, reported);
+        Assert.Same(error, pipeline.Fault);
+        pipeline.Stop();
+        Assert.True(encoder.Closed);
     }
 
     [Fact]
