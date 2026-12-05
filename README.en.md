@@ -54,6 +54,10 @@ Trim the start and end, then pick a destination: メール用 (Mail), 標準 (St
 
 <img src="docs/images/preview.png" alt="The save screen: video preview, trim timeline, and the Mail / Standard / High quality options with estimated sizes" width="720">
 
+To send only part of the picture, check 映像を切り抜く (Crop video). A frame appears over the video: drag its corners or edges to resize it, and drag inside it to move it. Dragging outside the frame draws a new one. Everything outside the frame is dimmed, and the estimated sizes are recalculated for the cropped video.
+
+<img src="docs/images/crop.png" alt="Crop video: a white frame on the preview surrounds only the 3D viewport, the area outside is dimmed, and the estimated sizes reflect the cropped video" width="720">
+
 ### 3. Send
 
 Click コピー (Copy) and paste it into your email or chat. That's it.
