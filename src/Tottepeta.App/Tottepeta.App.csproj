@@ -8,6 +8,8 @@
     <AssemblyName>Tottepeta</AssemblyName>
     <RootNamespace>Tottepeta.App</RootNamespace>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <!-- exe・タスクバー・各ウィンドウのタイトルバーのアイコン（WPF のウィンドウは既定で exe のアイコンを使う）。 -->
+    <ApplicationIcon>Assets\Tottepeta.ico</ApplicationIcon>
   </PropertyGroup>
 
   <ItemGroup>

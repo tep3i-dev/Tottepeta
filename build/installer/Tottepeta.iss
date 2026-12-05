@@ -1,6 +1,6 @@
 ; Tottepeta のインストーラー（Inno Setup 6）。build/package.ps1 -Installer から呼ぶ。
 ; 管理者権限を要求せず（仕様§7）、ユーザーのフォルダ（%LOCALAPPDATA%\Programs\Tottepeta）に入れる。
-; ffmpeg の同梱の有無（なし / LGPL / GPL）は StageDir の中身で決まり、スクリプトは共通。
+; 同梱する ffmpeg（LGPL 版）は StageDir に入っている。
 
 #ifndef AppVersion
   #define AppVersion "0.1.0"
@@ -32,6 +32,7 @@ Compression=lzma2/max
 SolidCompression=yes
 WizardStyle=modern
 UninstallDisplayIcon={app}\Tottepeta.exe
+SetupIconFile=..\..\src\Tottepeta.App\Assets\Tottepeta.ico
 UninstallDisplayName=Tottepeta
 ; アプリが動いていたら閉じてから上書きする。
 CloseApplications=yes
