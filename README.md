@@ -65,7 +65,7 @@
 <tr>
 <td align="center" width="33%"><img src="docs/images/demo-sheet.gif" alt="表計算アプリで、売上を入力して合計を出し、グラフを作るまでの操作" width="100%"><br><sub><b>表計算の手順を共有</b><br>集計とグラフの作り方を、そのまま見せる</sub></td>
 <td align="center" width="33%"><img src="docs/images/demo-paint.gif" alt="ペイントで、太陽・家・丘を描いていく操作" width="100%"><br><sub><b>お絵描きの過程を残す</b><br>描いていく様子を、短い動画に</sub></td>
-<td align="center" width="33%"><img src="docs/images/demo-solitaire.gif" alt="ソリティアで、カードを動かして組札に置いていく操作" width="100%"><br><sub><b>ゲームのワンシーン</b><br>決まった一手を、すぐに送る</sub></td>
+<td align="center" width="33%"><img src="docs/images/demo-blender.gif" alt="Blender で、立方体を動かしてモンキーを足し、スムーズシェードとマテリアルプレビューで仕上げて視点を回す操作" width="100%"><br><sub><b>3D の操作を伝える</b><br>モデリングの手順を、動きで見せる</sub></td>
 </tr>
 </table>
 
