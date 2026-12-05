@@ -2,7 +2,9 @@
 
 **日本語** | [English](README.en.md)
 
-# 🎬 Tottepeta
+<img src="docs/images/icon.png" alt="" width="96">
+
+# Tottepeta
 
 ### 録って、切って、そのまま送れる。
 
@@ -54,6 +56,18 @@
 「コピー」を押して、メールやチャットに貼り付けるだけです。
 
 <img src="docs/images/completion.png" alt="保存完了の画面。ファイル名と大きさ、コピー・フォルダを開くのボタン" width="560">
+
+## 🎞 こんな場面にも
+
+アプリを選ばず、画面に映るものならそのまま録れます。
+
+<table>
+<tr>
+<td align="center" width="33%"><img src="docs/images/demo-sheet.gif" alt="表計算アプリで、売上を入力して合計を出し、グラフを作るまでの操作" width="100%"><br><sub><b>表計算の手順を共有</b><br>集計とグラフの作り方を、そのまま見せる</sub></td>
+<td align="center" width="33%"><img src="docs/images/demo-paint.gif" alt="ペイントで、太陽・家・丘を描いていく操作" width="100%"><br><sub><b>お絵描きの過程を残す</b><br>描いていく様子を、短い動画に</sub></td>
+<td align="center" width="33%"><img src="docs/images/demo-solitaire.gif" alt="ソリティアで、カードを動かして組札に置いていく操作" width="100%"><br><sub><b>ゲームのワンシーン</b><br>決まった一手を、すぐに送る</sub></td>
+</tr>
+</table>
 
 ## 📦 ダウンロード
 
