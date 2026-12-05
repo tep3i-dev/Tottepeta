@@ -15,9 +15,9 @@
 ![管理者権限は不要](https://img.shields.io/badge/管理者権限-不要-22C55E)
 ![ffmpeg 同梱](https://img.shields.io/badge/ffmpeg-同梱-6366F1)
 
-<img src="docs/images/demo.gif" alt="経費精算システムの入力手順を範囲を選んで録画し、保存画面で行き先を選んで保存するまでの流れ" width="800">
+<img src="docs/images/demo.gif" alt="ソリティアの画面を範囲を選んで録画し、保存画面で行き先を選んで保存するまでの流れ" width="800">
 
-<sub>例：社内システムの操作手順を録画して、そのままマニュアルとして送る</sub>
+<sub>例：ゲームのいい場面を録って、そのまま友だちに送る</sub>
 
 </div>
 

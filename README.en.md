@@ -15,9 +15,9 @@ No fiddling with bitrates or codecs — just pick where it's going, and Tottepet
 ![No admin rights](https://img.shields.io/badge/admin%20rights-not%20needed-22C55E)
 ![ffmpeg bundled](https://img.shields.io/badge/ffmpeg-bundled-6366F1)
 
-<img src="docs/images/demo.gif" alt="Recording the steps of an expense-report web app by selecting a region, then saving it with a destination preset" width="800">
+<img src="docs/images/demo.gif" alt="Recording a Solitaire game by selecting a region, then saving it with a destination preset" width="800">
 
-<sub>Example: record how to use an internal web app and send it as a quick how-to video</sub>
+<sub>Example: capture a great moment in a game and send it to a friend</sub>
 
 </div>
 
