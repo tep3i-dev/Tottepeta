@@ -57,6 +57,10 @@
 
 <img src="docs/images/completion.png" alt="保存完了の画面。ファイル名と大きさ、コピー・フォルダを開くのボタン" width="560">
 
+上の流れで実際に保存された動画です（「標準」・1.5 MB）。届く側では、このように見えます。
+
+https://github.com/user-attachments/assets/73db9b63-cce6-45c8-ae64-ff4b44d6a55f
+
 ## 🎞 こんな場面にも
 
 アプリを選ばず、画面に映るものならそのまま録れます。

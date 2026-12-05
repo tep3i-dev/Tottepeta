@@ -60,6 +60,10 @@ Click コピー (Copy) and paste it into your email or chat. That's it.
 
 <img src="docs/images/completion.png" alt="The saved screen showing the file name and size, with Copy and Open folder buttons" width="560">
 
+Here is the actual video saved in the walkthrough above (Standard, 1.5 MB). This is what the recipient gets.
+
+https://github.com/user-attachments/assets/73db9b63-cce6-45c8-ae64-ff4b44d6a55f
+
 ## 🎞 Works with anything on screen
 
 Any app, any window: if it's on screen, you can record it.
