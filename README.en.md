@@ -15,9 +15,9 @@ No fiddling with bitrates or codecs — just pick where it's going, and Tottepet
 ![No admin rights](https://img.shields.io/badge/admin%20rights-not%20needed-22C55E)
 ![ffmpeg bundled](https://img.shields.io/badge/ffmpeg-bundled-6366F1)
 
-<img src="docs/images/demo.gif" alt="Recording a Solitaire game by selecting a region, then saving it with a destination preset" width="800">
+<img src="docs/images/demo.gif" alt="Recording Blender by selecting a region, then saving it with a destination preset" width="800">
 
-<sub>Example: capture a great moment in a game and send it to a friend</sub>
+<sub>Example: record your steps in a 3D app and share them right away</sub>
 
 </div>
 
@@ -68,7 +68,7 @@ Any app, any window: if it's on screen, you can record it.
 <tr>
 <td align="center" width="33%"><img src="docs/images/demo-sheet.gif" alt="Entering sales figures in a spreadsheet app, adding a total and creating a chart" width="100%"><br><sub><b>Share spreadsheet steps</b><br>Show how the total and chart are made</sub></td>
 <td align="center" width="33%"><img src="docs/images/demo-paint.gif" alt="Drawing a sun, a house and hills in Paint" width="100%"><br><sub><b>Capture a drawing</b><br>Turn the process into a short clip</sub></td>
-<td align="center" width="33%"><img src="docs/images/demo-blender.gif" alt="Moving a cube in Blender, adding a monkey, smoothing it, switching to Material Preview and orbiting the view" width="100%"><br><sub><b>Explain 3D work</b><br>Show modeling steps in motion</sub></td>
+<td align="center" width="33%"><img src="docs/images/demo-solitaire.gif" alt="Moving cards in Solitaire and placing them on the foundation" width="100%"><br><sub><b>Game moments</b><br>Send that perfect move right away</sub></td>
 </tr>
 </table>
 
