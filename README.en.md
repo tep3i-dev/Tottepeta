@@ -54,10 +54,6 @@ Trim the start and end, then pick a destination: メール用 (Mail), 標準 (St
 
 <img src="docs/images/preview.png" alt="The save screen: video preview, trim timeline, and the Mail / Standard / High quality options with estimated sizes" width="720">
 
-To send only part of the picture, check 映像を切り抜く (Crop video). A frame appears over the video: drag its corners or edges to resize it, and drag inside it to move it. Dragging outside the frame draws a new one. Everything outside the frame is dimmed, and the estimated sizes are recalculated for the cropped video.
-
-<img src="docs/images/crop.png" alt="Crop video: a white frame on the preview surrounds only the 3D viewport, the area outside is dimmed, and the estimated sizes reflect the cropped video" width="720">
-
 ### 3. Send
 
 Click コピー (Copy) and paste it into your email or chat. That's it.
@@ -67,6 +63,30 @@ Click コピー (Copy) and paste it into your email or chat. That's it.
 Here is the actual video saved in the walkthrough above (Standard, 1.5 MB). This is what the recipient gets.
 
 https://github.com/user-attachments/assets/73db9b63-cce6-45c8-ae64-ff4b44d6a55f
+
+## 🛠 Fine-tuning
+
+### Start recording when you're ready
+
+By default, recording starts as soon as you select the region. To get set up first, open ⚙ on the launcher and, under 録画の開始 (Start recording), choose 録画バーのボタンで (with the recording bar button, Ctrl+Shift+Alt+S).
+
+<img src="docs/images/menu.png" alt="The launcher's ⚙ menu: under Start recording, choose between starting right after selecting the region and starting with the recording bar button (Ctrl+Shift+Alt+S)" width="640">
+
+After you select the region, the recording bar shows 待機中 (Standing by). Press 録画開始 (Start recording) or `Ctrl+Shift+Alt+S` to begin; the same key stops it. Press × to cancel without recording.
+
+<img src="docs/images/standby.png" alt="The recording bar standing by, with Start recording (Ctrl+Shift+Alt+S) and × buttons above the region" width="720">
+
+### Trim the length
+
+On the save screen, drag the handles at either end of the timeline to cut unwanted time from the start and end. The kept range and its length appear below the timeline on the right, and the estimated sizes are recalculated for the new length. Only the start and end can be cut; you can't remove a section from the middle.
+
+<img src="docs/images/trim.png" alt="Trimming: both timeline handles moved inward to keep 20.4 seconds, from 0:05.7 to 0:26.2, with estimated sizes for the kept length" width="720">
+
+### Crop to the part that matters
+
+To send only part of the picture, check 映像を切り抜く (Crop video). A frame appears over the video: drag its corners or edges to resize it, and drag inside it to move it. Dragging outside the frame draws a new one. Everything outside the frame is dimmed, and the estimated sizes are recalculated for the cropped video.
+
+<img src="docs/images/crop.png" alt="Crop video: a white frame on the preview surrounds only the 3D viewport, the area outside is dimmed, and the estimated sizes reflect the cropped video" width="720">
 
 ## 🎞 Works with anything on screen
 
