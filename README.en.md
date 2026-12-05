@@ -2,7 +2,9 @@
 
 [日本語](README.md) | **English**
 
-# 🎬 Tottepeta
+<img src="docs/images/icon.png" alt="" width="96">
+
+# Tottepeta
 
 ### Record it. Trim it. Send it.
 
@@ -57,6 +59,18 @@ Trim the start and end, then pick a destination: メール用 (Mail), 標準 (St
 Click コピー (Copy) and paste it into your email or chat. That's it.
 
 <img src="docs/images/completion.png" alt="The saved screen showing the file name and size, with Copy and Open folder buttons" width="560">
+
+## 🎞 Works with anything on screen
+
+Any app, any window: if it's on screen, you can record it.
+
+<table>
+<tr>
+<td align="center" width="33%"><img src="docs/images/demo-sheet.gif" alt="Entering sales figures in a spreadsheet app, adding a total and creating a chart" width="100%"><br><sub><b>Share spreadsheet steps</b><br>Show how the total and chart are made</sub></td>
+<td align="center" width="33%"><img src="docs/images/demo-paint.gif" alt="Drawing a sun, a house and hills in Paint" width="100%"><br><sub><b>Capture a drawing</b><br>Turn the process into a short clip</sub></td>
+<td align="center" width="33%"><img src="docs/images/demo-solitaire.gif" alt="Moving cards in Solitaire and placing them on the foundation" width="100%"><br><sub><b>Game moments</b><br>Send that perfect move right away</sub></td>
+</tr>
+</table>
 
 ## 📦 Download
 
