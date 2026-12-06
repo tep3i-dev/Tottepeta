@@ -34,7 +34,9 @@
 3. [ユーザー] BOOTH に応援版を出す → URL を `FUNDING.yml` の `custom:` と README に入れる
 4. Microsoft Store に出す段（別の段）
    - MSIX へのパッケージ化（有料で売るのに必要）
-   - プライバシーポリシーのページ（録画データを外に送らないことを書く）
+   - [済 2026-12-06] プライバシーポリシーのページ（`docs/privacy.md`、日本語と英語）
+   - [済 2026-12-06] 掲載文の下書き（`docs/listings/`：GitHub Sponsors、BOOTH、Microsoft Store）
+   - **前提**：プライバシーポリシーと Issues の URL は、リポジトリを公開（public）にしないと外から開けない。Store の申請と BOOTH の出品の前に公開する
    - H.264 のエンコーダーの確認 → 下の「特許の確認」を参照（2026-12-06 済み）
    - 審査での画面キャプチャの権限の説明、W-8BEN の登録
    - 出したら README の「ダウンロード」に Store 版を加える
