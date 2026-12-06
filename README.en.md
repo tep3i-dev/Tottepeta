@@ -6,10 +6,10 @@
 
 # Tottepeta
 
-### Record it. Trim it. Send it.
+### Record it, then just copy and paste
 
-A Windows app that records your screen and turns it into an **MP4 small enough to drop straight into an email or chat**.<br>
-No fiddling with bitrates or codecs — just pick where it's going, and Tottepeta makes a file that fits.
+A Windows app that records your screen and turns it into a **light MP4 file you can drop straight into an email or chat**.<br>
+Just pick one of three presets, and you get the right balance without worrying about quality or size settings.
 
 ![Windows 10 / 11](https://img.shields.io/badge/Windows-10%20%2F%2011-0078D4?logo=windows&logoColor=white)
 ![No admin rights](https://img.shields.io/badge/admin%20rights-not%20needed-22C55E)
@@ -26,21 +26,21 @@ No fiddling with bitrates or codecs — just pick where it's going, and Tottepet
 
 ---
 
-## ✨ Features
+## ❋ Features
 
-- **Start recording right away** — pick Window, Region, or Full screen. For a region, just drag and recording starts.
-- **The right size, every time** — choose *Mail* (≤ 10 MB), *Standard* (≤ 25 MB), or *High quality*. The estimated file size is shown before you save.
-- **Share instantly** — hit *Copy* and paste the file straight into Teams, Outlook, or File Explorer.
-- **Trim and crop** — cut the dead time at the start and end, and keep only the part of the screen that matters.
-- **Show what you click** — the cursor and clicks are highlighted, so walkthroughs are easy to follow.
-- **Mic and system audio** — record your narration and the app's sound together.
-- **Portable version available** — no installation and no admin rights required.
+- **Start recording right away** — just pick Window, Region, or Full screen
+- **Three recording recipes** — *Mail* (≤ 10 MB), *Standard* (≤ 25 MB), and *High quality*
+- **Share instantly** — the saved file can be put on the clipboard, ready to paste straight into Teams or PowerPoint
+- **Cut the start and end** — remove the unneeded beginning and end, keeping only the part you want to show
+- **Cursor and clicks (on/off)** — clicks are highlighted, so walkthroughs are easy to follow
+- **Mic and PC audio (on/off)** — record your narration and the app's sound together
+- **Portable version available** — no installation, and no admin rights needed
 
-## 🚀 How it works
+## ❋ How it works
 
 ### 1. Record
 
-Choose what to record (ウィンドウ = Window, 範囲 = Region, 全画面 = Full screen). Drag to select a region.
+Choose how to record (ウィンドウ = Window, 範囲 = Region, 全画面 = Full screen). Drag to select a region.
 
 <img src="docs/images/launcher.png" alt="The launcher with large Window, Region and Full screen buttons, plus Mic, System audio and Cursor toggles" width="640">
 
@@ -50,7 +50,7 @@ While recording, a small bar and a red frame appear. **Neither of them shows up 
 
 ### 2. Trim and choose
 
-Trim the start and end, then pick a destination: メール用 (Mail), 標準 (Standard), or 高画質 (High quality). Each option shows its estimated size.
+Trim the start and end, then pick a recording recipe: メール用 (Mail), 標準 (Standard), or 高画質 (High quality). Each option shows its estimated size.
 
 <img src="docs/images/preview.png" alt="The save screen: video preview, trim timeline, and the Mail / Standard / High quality options with estimated sizes" width="720">
 
@@ -60,7 +60,7 @@ Click コピー (Copy) and paste it into your email or chat. That's it.
 
 <img src="docs/images/completion.png" alt="The saved screen showing the file name and size, with Copy and Open folder buttons" width="560">
 
-Here is the actual video saved in the walkthrough above (Standard, 1.5 MB). This is what the recipient gets.
+Here is the actual video saved in the walkthrough above (Standard, 1.5 MB).
 
 https://github.com/user-attachments/assets/73db9b63-cce6-45c8-ae64-ff4b44d6a55f
 
@@ -78,7 +78,7 @@ While recording, a level meter for each input appears next to the stop button on
 
 ### Show the cursor and clicks
 
-With カーソル (Cursor) on, the cursor in the video gets a translucent circle around it, and a ring spreads out where you click, so viewers can see exactly what you pressed. The cursor isn't burned into the recording; it's added when you save. So even after recording, you can include or leave it out with マウスカーソルを含める (Include mouse cursor) on the save screen.
+With カーソル (Cursor) on, the cursor in the video gets a translucent circle around it, and a ring spreads out where you click, showing what was pressed. The cursor isn't burned into the recording; it's added when you save. This means that even after recording, you can change whether it's included with マウスカーソルを含める (Include mouse cursor) on the save screen.
 
 <img src="docs/images/cursor.gif" alt="A clip from the video saved above: a yellow circle around the cursor, and a red ring spreading out the moment the cube is clicked" width="600">
 
@@ -90,21 +90,21 @@ Click the pin at the bottom right of the launcher (it turns blue) to keep the la
 
 ### Start recording when you're ready
 
-By default, recording starts as soon as you select the region. To get set up first, open ⚙ on the launcher and, under 録画の開始 (Start recording), choose 録画バーのボタンで (with the recording bar button, Ctrl+Shift+Alt+S).
+By default, recording starts as soon as you select the region. To get set up first, open ⚙ on the launcher and, under 録画の開始 (Start recording), choose 録画バーのボタンで (start with the recording bar button, or Ctrl+Shift+Alt+S).
 
 <img src="docs/images/menu.png" alt="The launcher's ⚙ menu: under Start recording, choose between starting right after selecting the region and starting with the recording bar button (Ctrl+Shift+Alt+S)" width="640">
 
-After you select the region, the recording bar shows 待機中 (Standing by). Press 録画開始 (Start recording) or `Ctrl+Shift+Alt+S` to begin; the same key stops it. Press × to cancel without recording.
+Then, after you select the region, the recording bar shows 待機中 (Standing by). Press 録画開始 (Start recording) or `Ctrl+Shift+Alt+S` to begin; the same key stops it. Press × to cancel the recording without saving.
 
 <img src="docs/images/standby.png" alt="The recording bar standing by, with Start recording (Ctrl+Shift+Alt+S) and × buttons above the region" width="720">
 
-### Trim the length
+### Trim the video length
 
 On the save screen, drag the handles at either end of the timeline to cut unwanted time from the start and end. The kept range and its length appear below the timeline on the right, and the estimated sizes are recalculated for the new length. Only the start and end can be cut; you can't remove a section from the middle.
 
 <img src="docs/images/trim.png" alt="Trimming: both timeline handles moved inward to keep 20.4 seconds, from 0:05.7 to 0:26.2, with estimated sizes for the kept length" width="720">
 
-### Crop to the part that matters
+### Crop to just the area you want
 
 To send only part of the picture, check 映像を切り抜く (Crop video). A frame appears over the video: drag its corners or edges to resize it, and drag inside it to move it. Dragging outside the frame draws a new one. Everything outside the frame is dimmed, and the estimated sizes are recalculated for the cropped video.
 
@@ -112,27 +112,27 @@ To send only part of the picture, check 映像を切り抜く (Crop video). A fr
 
 ## 🎞 Works with anything on screen
 
-Any app, any window: if it's on screen, you can record it.
+Record what you do on the desktop and in all kinds of apps.
 
 <table>
 <tr>
-<td align="center" width="33%"><img src="docs/images/demo-sheet.gif" alt="Entering sales figures in a spreadsheet app, adding a total and creating a chart" width="100%"><br><sub><b>Share spreadsheet steps</b><br>Show how the total and chart are made</sub></td>
-<td align="center" width="33%"><img src="docs/images/demo-paint.gif" alt="Drawing a sun, a house and hills in Paint" width="100%"><br><sub><b>Capture a drawing</b><br>Turn the process into a short clip</sub></td>
-<td align="center" width="33%"><img src="docs/images/demo-solitaire.gif" alt="Moving cards in Solitaire and placing them on the foundation" width="100%"><br><sub><b>Game moments</b><br>Send that perfect move right away</sub></td>
+<td align="center" width="33%"><img src="docs/images/demo-sheet.gif" alt="Entering sales figures in a spreadsheet app, adding a total and creating a chart" width="100%"><br><sub><b>Spreadsheet steps</b><br>How to make the total and chart</sub></td>
+<td align="center" width="33%"><img src="docs/images/demo-paint.gif" alt="Drawing a sun, a house and hills in Paint" width="100%"><br><sub><b>Drawing process</b><br>How to use the palette and tools</sub></td>
+<td align="center" width="33%"><img src="docs/images/demo-solitaire.gif" alt="Moving cards in Solitaire and placing them on the foundation" width="100%"><br><sub><b>Game screens</b><br>For tutorials</sub></td>
 </tr>
 </table>
 
-## 📦 Download
+## ⇩ Download
 
 Get one of these from [Releases](../../releases/latest).
 
 | | File | Best for |
 |---|---|---|
-| 🗂 **Portable** | `Tottepeta-<version>-portable.zip` | Unzip and run `Tottepeta.exe`. Works from a USB stick, too |
-| 💿 **Installer** | `Tottepeta-<version>-setup.exe` | Launch from the Start menu. No admin rights needed |
+| **Portable** | `Tottepeta-<version>-portable.zip` | Unzip and run `Tottepeta.exe`. Works from a USB stick, too |
+| **Installer** | `Tottepeta-<version>-setup.exe` | Launch from the Start menu. No admin rights needed |
 
 Both include ffmpeg for exporting, so there's nothing else to set up.
-Keep the portable version's folder together (if you move `Tottepeta.exe` on its own, it can't find ffmpeg).
+Keep the portable version's folder together (if you move `Tottepeta.exe` on its own, it can't find ffmpeg and won't work).
 
 > [!NOTE]
 > The app isn't code-signed yet, so Windows SmartScreen may warn you on first launch. Click "More info" → "Run anyway" to start it.
@@ -142,7 +142,7 @@ Keep the portable version's folder together (if you move `Tottepeta.exe` on its 
 - Windows 10 version 2004 (build 19041) or later, or Windows 11
 - Exports use your PC's GPU (NVIDIA / AMD / Intel) or Windows' built-in encoder
 
-## ❓ FAQ
+## ✈ Questions you might have
 
 <details>
 <summary>Will the recording bar or the red frame appear in my video?</summary>
