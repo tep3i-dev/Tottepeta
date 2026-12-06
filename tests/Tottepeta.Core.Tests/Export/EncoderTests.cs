@@ -42,7 +42,7 @@ public class FfmpegCapabilitiesTests
     }
 
     private static FfmpegCapabilities Caps(IReadOnlyList<VideoEncoder> encoders, bool aac = true, bool stats = true, params string[] missing) =>
-        new("ffmpeg.exe", false, "7.1", encoders, aac, stats, missing);
+        new("ffmpeg.exe", false, "7.1", encoders, aac ? "aac_mf" : null, stats, missing);
 
     [Fact]
     public void CanExport_NeedsEncoderAacAndFilters()

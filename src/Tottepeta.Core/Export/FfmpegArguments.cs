@@ -17,6 +17,9 @@ public static class FfmpegArguments
     private const int KeyframeIntervalSeconds = 10;
 
     /// <summary>モノラル（FC）でもステレオでも、減衰させずにステレオにする。</summary>
+    /// <summary>同梱版の AAC エンコーダ（Windows の AAC エンコーダ）。</summary>
+    public const string DefaultAacEncoder = "aac_mf";
+
     private const string StereoPan = "pan=stereo|FL=FL+FC|FR=FR+FC";
 
     /// <param name="audioInputs">書き出しに含める音声ファイル（入力ごとの WAV）。2つ以上なら混ぜて1トラックにする。</param>
@@ -27,21 +30,22 @@ public static class FfmpegArguments
     /// 標準入力から <see cref="CursorLayer.SpriteSize"/> 四方の BGRA rawvideo で受け取る。
     /// </param>
     /// <param name="crop">映像の切り抜き範囲（<see cref="VideoCrop.Normalize"/> 済み）。カーソルを合成した後に切り抜く。</param>
+    /// <param name="aacEncoder">音声の AAC エンコーダ（<see cref="FfmpegCapabilities.AacEncoder"/>）。</param>
     /// <returns>実行順の各パスの引数列。</returns>
     public static IReadOnlyList<IReadOnlyList<string>> Build(
         string inputPath, PixelSize sourceSize, IReadOnlyList<string> audioInputs, string outputPath, TrimRange trim, ExportPlan plan,
-        string passLogPrefix, string nullDevice, string? cursorCommandFile = null, PixelRect? crop = null)
+        string passLogPrefix, string nullDevice, string? cursorCommandFile = null, PixelRect? crop = null, string aacEncoder = DefaultAacEncoder)
     {
         if (plan.HasAudio != audioInputs.Count > 0)
             throw new ArgumentException("The plan's audio setting must match the audio inputs.", nameof(audioInputs));
 
         return plan.Mode switch
         {
-            ExportEncodeMode.Crf => [Pass(inputPath, sourceSize, audioInputs, outputPath, trim, plan, pass: null, passLogPrefix, cursorCommandFile, crop)],
+            ExportEncodeMode.Crf => [Pass(inputPath, sourceSize, audioInputs, outputPath, trim, plan, pass: null, passLogPrefix, cursorCommandFile, crop, aacEncoder)],
             ExportEncodeMode.TwoPassVbr =>
             [
-                Pass(inputPath, sourceSize, audioInputs, nullDevice, trim, plan, pass: 1, passLogPrefix, cursorCommandFile, crop),
-                Pass(inputPath, sourceSize, audioInputs, outputPath, trim, plan, pass: 2, passLogPrefix, cursorCommandFile, crop),
+                Pass(inputPath, sourceSize, audioInputs, nullDevice, trim, plan, pass: 1, passLogPrefix, cursorCommandFile, crop, aacEncoder),
+                Pass(inputPath, sourceSize, audioInputs, outputPath, trim, plan, pass: 2, passLogPrefix, cursorCommandFile, crop, aacEncoder),
             ],
             _ => throw new ArgumentOutOfRangeException(nameof(plan)),
         };
@@ -49,7 +53,7 @@ public static class FfmpegArguments
 
     private static List<string> Pass(
         string input, PixelSize sourceSize, IReadOnlyList<string> audioInputs, string output, TrimRange trim, ExportPlan plan, int? pass,
-        string passLogPrefix, string? cursorCommandFile, PixelRect? crop)
+        string passLogPrefix, string? cursorCommandFile, PixelRect? crop, string aacEncoder)
     {
         bool isAnalysisPass = pass == 1;
         // 2パスとも同じ映像フィルタにする（解析と本番で映像が違うと統計が合わない）。
@@ -142,7 +146,7 @@ public static class FfmpegArguments
         }
 
         if (plan.HasAudio)
-            a.AddRange(["-c:a", "aac", "-b:a", plan.AudioBitrateBps.ToString(CultureInfo.InvariantCulture)]);
+            a.AddRange(["-c:a", aacEncoder, "-b:a", plan.AudioBitrateBps.ToString(CultureInfo.InvariantCulture)]);
         else
             a.Add("-an");
 
