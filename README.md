@@ -63,7 +63,7 @@
 
 https://github.com/user-attachments/assets/73db9b63-cce6-45c8-ae64-ff4b44d6a55f
 
-## 🛠 細かい調整
+## ✎ 細かい調整
 
 ### マイクと PC の音を録る
 
@@ -109,7 +109,7 @@ https://github.com/user-attachments/assets/73db9b63-cce6-45c8-ae64-ff4b44d6a55f
 
 <img src="docs/images/crop.png" alt="映像を切り抜く。プレビューの上の白い枠で 3D ビューの部分だけを囲み、枠の外が暗くなっている。予想サイズは切り抜いたあとの大きさで表示されている" width="720">
 
-## 🎞 こんな場面にも
+## ▷ こんな場面にも
 
 デスクトップや色んなアプリの操作の様子を録画できます。
 
@@ -167,7 +167,7 @@ https://github.com/user-attachments/assets/73db9b63-cce6-45c8-ae64-ff4b44d6a55f
 環境変数 `TOTTEPETA_FFMPEG` に ffmpeg.exe のパスを指定すると、同梱のものより優先して使います。
 </details>
 
-## 🛠 開発者向け
+## ❯ 開発者向け
 
 <details>
 <summary>ビルドと実行、構成、リリース手順</summary>
@@ -227,7 +227,7 @@ Tottepeta は無料で使えるオープンソースのアプリです。気に�
 - **BOOTH**：応援版（中身はここで配っているものと同じです）… 準備中
 - **GitHub Sponsors**：… 準備中
 
-## 📄 ライセンス
+## § ライセンス
 
 Tottepeta は [MIT License](LICENSE) で公開しています。
 ただし「Tottepeta」「録ってペタッ」の名前とロゴ（アイコン）は MIT License の対象外です。改変版や派生版を配るときは、別の名前とアイコンにしてください。
