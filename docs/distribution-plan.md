@@ -53,6 +53,39 @@
    - AVC のライセンスは年 10 万本まで無償の枠がある（数百円の規模なら費用は 0 だが、形式上はライセンスの締結が前提）
    - 避けるなら、デコードを Windows（Media Foundation の SourceReader）に任せて、生の映像を ffmpeg に渡す形に変える（大きな変更）
 2. **AAC のエンコーダー**（`--enable-encoder=aac`）：ffmpeg 自身の実装。AAC の特許プールの対象になりうる
-   - 避けるなら、ffmpeg の `aac_mf`（Windows の AAC エンコーダーを呼ぶ）に替える。ただし Windows の AAC エンコーダーは 96 / 128 / 160 / 192kbps だけで、メール用（モノラル 64kbps）の設定が使えない
+   - 避けるなら、ffmpeg の `aac_mf`（Windows の AAC エンコーダーを呼ぶ）に替える。下の検証のとおり、Windows 11 ではアプリの全設定（メール用のモノラル 64kbps を含む）がそのまま使える
 
 **判断（未決）**：Store で有料にするか、無料にするか。上の 2 点を直してから有料にするか、規模が小さいうちはそのまま有料にするか、を決める。
+
+## 検証（2026-12-06、Windows 11 26H2、手元の AMD GPU の PC）
+
+試作は scratchpad に置いた使い捨て（リポジトリには入れていない）。結果だけを残す。
+
+**aac_mf**
+- 同梱の LGPL 版 ffmpeg（n8.1.3）に `aac_mf` は**すでに入っている**（`--enable-mediafoundation` で有効になる）。ビルドの変更は `--enable-encoder=aac` を外すだけでよい
+- アプリが使う全設定が通った：モノラル 64 / 96kbps、ステレオ 96 / 128 / 160kbps（いずれも AAC-LC、44.1kHz / 48kHz）
+- 中間の値は切り上がる（80kbps → 96kbps）。ステレオ 48 / 64kbps は HE-AAC になる（アプリでは使わない）
+- **未確認**：Windows 10 の AAC エンコーダーが同じ値を受け付けるか（文書上は 96kbps 以上だけの可能性がある）。受け付けない環境に備え、`FfmpegProbe` の試し書きで確かめて、だめなら 96kbps に上げる、などの逃げ道が要る
+- **未確認**：ffmpeg の `aac` との聞き比べ（音質）
+
+**Media Foundation の SourceReader でデコードして rawvideo で ffmpeg に渡す形**
+- 素材：`h264_mf` で作った 60 秒・30fps の MP4（1920×1080 / 1440×900 / 800×500）
+- **画素は ffmpeg 自身のデコードと完全に一致**（Y / U / V とも PSNR inf）。NV12 で受ければ、今の `in_color_matrix` / `in_range=tv` の扱いをそのまま使える
+- 注意：デコーダーの出力は高さが 16 の倍数に揃えられ、余白の行が付く（1080 → 1088、900 → 912、500 → 512）。`MF_MT_FRAME_SIZE` は余白なしの値を返すので、バッファの大きさ（本実装では IMF2DBuffer のピッチ）から読み、ffmpeg 側で crop する
+- 速さ（60 秒の 1080p）：
+
+  | 処理 | ffmpeg が直接読む | SourceReader → パイプ |
+  |---|---|---|
+  | デコードだけ | 1.2 秒 | 4.5 秒 |
+  | 720p へ縮小して h264_mf で書き出し | 3.2 秒 | 6.9 秒 |
+  | 同じく h264_amf | 3.1 秒 | 5.7 秒 |
+
+  書き出し全体で約 2 倍。5 分の録画なら 15 秒 → 30 秒前後の見込み。フレームのコピーを減らす、パイプのバッファを大きくする、などで縮む余地はある
+- MF のハードウェアデコードの指定（`MF_READWRITE_ENABLE_HARDWARE_TRANSFORMS`）は効果がほぼなかった（D3D のデバイスを渡していないため、ソフトウェアのデコーダーのまま）
+- **未確認**：アプリが実際に録った録画（SinkWriter、RGB32 入力、画面が止まるとフレームが間引かれる可変フレームレート）、クラッシュで終了処理されなかった MP4 を SourceReader で読めるか、トリム開始位置へのシーク（キーフレームから読み進める）
+
+**変更の規模の見積もり**（調査の結果）
+- ffmpeg が MP4 を読むのは `FfmpegArguments.cs` の `Pass()` と `BuildAnalysis()` だけ。映像の入力は常に 1 本
+- 新しく要るもの：SourceReader でデコードするクラス、ffmpeg へフレームを流すクラス（stdin はカーソル用に使用中なので、映像は名前付きパイプ）
+- 変えるもの：`FfmpegArguments`（入力を rawvideo に、トリムのシークを SourceReader 側へ）、`FfmpegExportTranscoder`（書き出し・2 パス・作り直し・予想サイズの解析のたびに流す）、`FfmpegMediaInfo`（録画の長さを MF で取る）、`FfmpegProbe` / `FfmpegCapabilities`（aac → aac_mf）、`build.sh`（`decoder=h264`、`parser=h264`、`demuxer=mov`、`encoder=aac` を外す）、引数のテストの多く
+- 規模は中くらい。複数ファイルにまたがり、タイムスタンプとシークの扱いに設計の判断が要る
