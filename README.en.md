@@ -144,7 +144,7 @@ Keep the portable version's folder together (if you move `Tottepeta.exe` on its 
 - Windows 10 version 2004 (build 19041) or later, or Windows 11
 - Exports use your PC's GPU (NVIDIA / AMD / Intel) or Windows' built-in encoder
 
-## ✈ Questions you might have
+## ➢ Questions you might have
 
 <details>
 <summary>Will the recording bar or the red frame appear in my video?</summary>
