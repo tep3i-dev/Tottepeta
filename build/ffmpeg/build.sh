@@ -119,7 +119,7 @@ run ffmpeg-configure ./configure \
   --enable-parser=h264 \
   --enable-muxer=mp4,null \
   --enable-bsf=h264_metadata \
-  --enable-encoder=aac,h264_mf,h264_amf,h264_nvenc,h264_qsv \
+  --enable-encoder=aac_mf,h264_mf,h264_amf,h264_nvenc,h264_qsv \
   --enable-mediafoundation --enable-amf --enable-ffnvcodec --enable-nvenc --enable-libvpl \
   --enable-d3d11va \
   --enable-filter=fps,crop,scale,overlay,sendcmd,format,pan,amix,aresample,aformat,null,anull \

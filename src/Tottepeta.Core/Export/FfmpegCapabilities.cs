@@ -29,6 +29,7 @@ public enum VideoEncoder
 /// <param name="IsBundled">アプリに同梱したものか（PATH 等で見つけたものでなく）。</param>
 /// <param name="VersionText">`ffmpeg -version` の1行目の版の部分（表示・診断用）。</param>
 /// <param name="VideoEncoders">この PC で実際に使えた H.264 エンコーダ（画質の高い順）。GPU のものは試し書きで確かめる。</param>
+/// <param name="AacEncoder">音声に使う AAC エンコーダの名前（<see cref="AacEncoderNames"/> のどれか）。無ければ null。</param>
 /// <param name="HasEncodeStats">`-stats_enc_post`（ffmpeg 6.1 以降）があるか。予想サイズの解析に使う。</param>
 /// <param name="MissingFilters">書き出しに必要なのに無いフィルタ。</param>
 public sealed record FfmpegCapabilities(
@@ -36,7 +37,7 @@ public sealed record FfmpegCapabilities(
     bool IsBundled,
     string VersionText,
     IReadOnlyList<VideoEncoder> VideoEncoders,
-    bool HasAacEncoder,
+    string? AacEncoder,
     bool HasEncodeStats,
     IReadOnlyList<string> MissingFilters)
 {
@@ -45,6 +46,14 @@ public sealed record FfmpegCapabilities(
         ["fps", "crop", "scale", "overlay", "sendcmd", "format", "pan", "amix", "aresample", "aformat"];
 
     /// <summary>ffmpeg の名前と <see cref="VideoEncoder"/> の対応（画質の高い順）。</summary>
+    /// <summary>
+    /// AAC エンコーダの候補（優先する順）。aac_mf は Windows の AAC エンコーダを呼ぶもので、特許の処理は Microsoft が済ませている。
+    /// 同梱版は aac_mf だけを持つ（docs/distribution-plan.md「特許の確認」）。aac は Media Foundation の無い ffmpeg を指定されたときのため。
+    /// </summary>
+    public static readonly IReadOnlyList<string> AacEncoderNames = ["aac_mf", "aac"];
+
+    public bool HasAacEncoder => AacEncoder is not null;
+
     public static readonly IReadOnlyList<(string Name, VideoEncoder Encoder)> EncoderNames =
     [
         ("libx264", VideoEncoder.X264),

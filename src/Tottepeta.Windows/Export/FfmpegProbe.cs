@@ -73,8 +73,15 @@ public sealed class FfmpegProbe
             if (encoder == VideoEncoder.X264 || await TryEncodeAsync(path, encoder, ct)) usable.Add(encoder);
         }
 
+        string? aac = null;
+        foreach (var name in FfmpegCapabilities.AacEncoderNames)
+        {
+            if (!encoders.Contains(name)) continue;
+            if (await TryEncodeAudioAsync(path, name, ct)) { aac = name; break; }
+        }
+
         return new FfmpegCapabilities(
-            path, bundled, version, usable, encoders.Contains("aac"), stats,
+            path, bundled, version, usable, aac, stats,
             FfmpegCapabilities.RequiredFilters.Where(f => !filters.Contains(f)).ToList());
     }
 
@@ -107,6 +114,52 @@ public sealed class FfmpegProbe
             Log.Info($"{encoder} は試し書きに失敗したため使いません：{e.Message}");
             return false;
         }
+    }
+
+    /// <summary>
+    /// 書き出しで使う音声の設定（チャンネル数とビットレートの組）をすべて試し書きする。
+    /// Windows の AAC エンコーダ（aac_mf）は受け付けるビットレートが Windows の版によって違う可能性があるため
+    /// （Windows 11 ではすべて通ることを確認済み。docs/distribution-plan.md「検証」）。
+    /// </summary>
+    private static async Task<bool> TryEncodeAudioAsync(string path, string encoder, CancellationToken ct)
+    {
+        var settings = ExportPreset.All
+            .SelectMany(p => new[] { (Channels: 1, Bps: p.MonoAudioBps), (Channels: 2, Bps: p.StereoAudioBps) })
+            .Distinct();
+        foreach (var (channels, bps) in settings)
+        {
+            try
+            {
+                byte[] wav = SilentWav(channels, ProbeSampleRate, ProbeSampleRate / 10);
+                await RunAsync(path,
+                    ["-hide_banner", "-v", "error", "-f", "wav", "-i", "pipe:0",
+                     "-c:a", encoder, "-b:a", bps.ToString(System.Globalization.CultureInfo.InvariantCulture), "-f", "null", "NUL"],
+                    stdin => stdin.Write(wav), ct);
+            }
+            catch (InvalidOperationException e)
+            {
+                Log.Info($"{encoder}（{channels}ch {bps}bps）は試し書きに失敗したため使いません：{e.Message}");
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /// <summary>録音の WAV と同じ標本化周波数。</summary>
+    private const int ProbeSampleRate = 48000;
+
+    /// <summary>無音の 16bit PCM の WAV（ヘッダ付き）。</summary>
+    private static byte[] SilentWav(int channels, int sampleRate, int frames)
+    {
+        int blockAlign = channels * 2;
+        int dataBytes = frames * blockAlign;
+        var bytes = new byte[44 + dataBytes];
+        using var w = new BinaryWriter(new MemoryStream(bytes));
+        w.Write("RIFF"u8); w.Write(36 + dataBytes); w.Write("WAVE"u8);
+        w.Write("fmt "u8); w.Write(16); w.Write((short)1); w.Write((short)channels); w.Write(sampleRate);
+        w.Write(sampleRate * blockAlign); w.Write((short)blockAlign); w.Write((short)16);
+        w.Write("data"u8); w.Write(dataBytes);
+        return bytes;
     }
 
     /// <summary>試し書きの画質（CRF 相当）。プリセットの標準的な値。</summary>
@@ -158,7 +211,7 @@ public sealed class FfmpegProbe
     {
         var info = new FileInfo(path);
         // 確かめ方を変えたら末尾の版を上げ、前の結果を使わせない。
-        return $"{path}|{info.Length}|{info.LastWriteTimeUtc.Ticks}|v2";
+        return $"{path}|{info.Length}|{info.LastWriteTimeUtc.Ticks}|v3";
     }
 
     private Dictionary<string, FfmpegCapabilities> LoadCache()

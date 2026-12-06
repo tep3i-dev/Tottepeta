@@ -280,7 +280,7 @@ M6-3 で 2 行目にチェックボックスとリンクを足したらごちゃ
    - **エンコーダ**：同じ約 3.3MB で libx264 PSNR 48.9dB、AMD AMF 43.9dB、Windows 標準（h264_mf）39.2dB → libx264（§5.2-1）
      （当初 MF を 33.6dB と記録したのは測定の誤り。h264_mf は出力に色の記録を書かず、記録の無い映像を ffmpeg の psnr が BT.601 とみなして変換していた。§5.2-12）
    - **色**：Stage1 の SinkWriter は高さ 576 以下で BT.601、それ以外で BT.709 に変換し、しかも記録しなかった。変換式をファイルに記録し、書き出しでは `in_color_matrix` を明示して BT.709 に揃え、出力にも明記する（ffmpeg の scale はファイルの記録を読まず BT.601 とみなすため、明示しないと 1080p で赤が Y=63→58 にずれた）
-   - **音声**：AAC、メール用 64/96kbps・標準 96/128kbps・高画質 96/160kbps（モノラル / ステレオ）
+   - **音声**：AAC、メール用 64/96kbps・標準 96/128kbps・高画質 96/160kbps（モノラル / ステレオ）。エンコーダは Windows の AAC（`aac_mf`）。ffmpeg 自身の `aac` は特許の都合で同梱版から外した（2026-12-06。`FfmpegProbe` が全設定を試し書きし、通らなければ `aac` があればそちらを使う。docs/distribution-plan.md）
 
 12. **ffmpeg の同梱を3通りに（2026-09-23 指示）**：GitHub Releases で「ffmpeg なし / LGPL 版同梱 / GPL 版同梱」×「ポータブル zip / インストーラー」を配る。アプリの exe は共通。
    - **機能の確認**（`FfmpegProbe`）：同梱 → 環境変数 `TOTTEPETA_FFMPEG` → PATH の順に探し、`-encoders` / `-filters` / `-h full` の出力で libx264・GPU / MF エンコーダ・必要なフィルタ・`-stats_enc_post`（6.1 以降）を確かめる。GPU のエンコーダは一覧に載っていても GPU が無ければ使えないため、生の映像 3 フレームの試し書きで確かめる。試し書きは書き出しと同じ引数（プリセット・画質指定・色の記録）で行い、ドライバや GPU の世代が受け付けない設定のエンコーダも外す（M6。手元では NVENC / QSV が一覧にあるが試し書きで除外された）。結果はパス・大きさ・更新日時（と確かめ方の版）をキーに `%LOCALAPPDATA%\Tottepeta\ffmpeg-probe.json` に保存（初回 0.9 秒、2回目 27ms）

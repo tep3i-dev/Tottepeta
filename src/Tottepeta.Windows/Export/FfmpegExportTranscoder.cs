@@ -23,13 +23,17 @@ public sealed class FfmpegExportTranscoder : IExportTranscoder, IExportAnalyzer
     private readonly string _ffmpegPath;
     private readonly string _workDirectory;
     private readonly VideoEncoder _encoder;
+    private readonly string _aacEncoder;
 
     /// <param name="encoder">この ffmpeg で使うエンコーダ（<see cref="FfmpegProbe"/> で確かめたもの）。解析に使う。</param>
-    public FfmpegExportTranscoder(string ffmpegPath, string workDirectory, VideoEncoder encoder = VideoEncoder.X264)
+    /// <param name="aacEncoder">この ffmpeg で使う AAC エンコーダ（<see cref="FfmpegProbe"/> で確かめたもの）。</param>
+    public FfmpegExportTranscoder(string ffmpegPath, string workDirectory, VideoEncoder encoder = VideoEncoder.X264,
+        string aacEncoder = FfmpegArguments.DefaultAacEncoder)
     {
         _ffmpegPath = ffmpegPath;
         _workDirectory = workDirectory;
         _encoder = encoder;
+        _aacEncoder = aacEncoder;
     }
 
     public VideoEncoder Encoder => _encoder;
@@ -56,7 +60,7 @@ public sealed class FfmpegExportTranscoder : IExportTranscoder, IExportAnalyzer
             int levelRetries = 0;
             while (true)
             {
-                var passes = FfmpegArguments.Build(request.SourcePath, request.SourceSize, request.AudioPaths, partial, request.Trim, plan, passLog, "NUL", cursorFile, request.Crop);
+                var passes = FfmpegArguments.Build(request.SourcePath, request.SourceSize, request.AudioPaths, partial, request.Trim, plan, passLog, "NUL", cursorFile, request.Crop, _aacEncoder);
                 for (int i = 0; i < passes.Count; i++)
                 {
                     int passIndex = i;

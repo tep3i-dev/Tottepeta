@@ -15,6 +15,14 @@ public class FfmpegArgumentsTests
     private static IReadOnlyList<IReadOnlyList<string>> Build(ExportPlan plan, string? cursor = null, PixelRect? crop = null) =>
         FfmpegArguments.Build("in.mp4", FullHd, plan.HasAudio ? ["mic.wav"] : [], "out.mp4", Trim, plan, "log", "NUL", cursor, crop);
 
+    [Fact]
+    public void AacEncoder_IsTheOneTheProbeChose()
+    {
+        var plan = Plan(ExportPreset.Mail, true);
+        var output = FfmpegArguments.Build("in.mp4", FullHd, ["mic.wav"], "out.mp4", Trim, plan, "log", "NUL", aacEncoder: "aac")[^1];
+        Assert.Equal("aac", ValueAfter(output, "-c:a"));
+    }
+
     private static string ValueAfter(IReadOnlyList<string> args, string flag) => args[args.ToList().IndexOf(flag) + 1];
 
     private const string Scale1080 = "scale=1920:1080:flags=lanczos:in_color_matrix=bt709:out_color_matrix=bt709:in_range=tv:out_range=tv";
@@ -63,7 +71,7 @@ public class FfmpegArgumentsTests
         Assert.Equal("tv", ValueAfter(output, "-color_range"));
         Assert.Equal("+faststart", ValueAfter(output, "-movflags"));
         Assert.Equal("mp4", ValueAfter(output, "-f"));
-        Assert.Equal("aac", ValueAfter(output, "-c:a"));
+        Assert.Equal("aac_mf", ValueAfter(output, "-c:a"));
         Assert.Equal(audioBps, ValueAfter(output, "-b:a"));
     }
 
@@ -155,7 +163,7 @@ public class FfmpegArgumentsTests
             // トリムの入力シークは録画ファイル側だけに掛かる。
             Assert.True(args.ToList().IndexOf("-ss") < args.ToList().IndexOf("-i"));
         }
-        Assert.Equal("aac", ValueAfter(passes[^1], "-c:a"));
+        Assert.Equal("aac_mf", ValueAfter(passes[^1], "-c:a"));
     }
 
     [Fact]

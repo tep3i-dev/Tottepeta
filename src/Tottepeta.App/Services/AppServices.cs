@@ -61,8 +61,8 @@ public sealed class AppServices
     public async Task<FfmpegExportTranscoder?> CreateTranscoderAsync()
     {
         var ffmpeg = await Ffmpeg;
-        return ffmpeg is { CanExport: true, Encoder: { } encoder }
-            ? new FfmpegExportTranscoder(ffmpeg.Path, Path.Combine(TempStore.RootDirectory, "work"), encoder)
+        return ffmpeg is { CanExport: true, Encoder: { } encoder, AacEncoder: { } aac }
+            ? new FfmpegExportTranscoder(ffmpeg.Path, Path.Combine(TempStore.RootDirectory, "work"), encoder, aac)
             : null;
     }
 }
