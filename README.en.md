@@ -6,6 +6,8 @@
 
 # Tottepeta
 
+<sub><i>Snap it, stick it.</i></sub>
+
 ### Record it, then just copy and paste
 
 A Windows app that records your screen and turns it into a **light MP4 file you can drop straight into an email or chat**.<br>
