@@ -35,6 +35,24 @@
 4. Microsoft Store に出す段（別の段）
    - MSIX へのパッケージ化（有料で売るのに必要）
    - プライバシーポリシーのページ（録画データを外に送らないことを書く）
-   - **H.264 のエンコーダーの確認**：GPU（NVENC / AMF / QSV）か Media Foundation なら特許の扱いはメーカー・OS 側でほぼ済んでいる。FFmpeg のソフトウェアのエンコーダーを使う経路があるなら、有料にする前に確かめる
+   - H.264 のエンコーダーの確認 → 下の「特許の確認」を参照（2026-12-06 済み）
    - 審査での画面キャプチャの権限の説明、W-8BEN の登録
    - 出したら README の「ダウンロード」に Store 版を加える
+
+## 特許の確認（2026-12-06）
+
+有料で配る前に、配布物に含まれるコーデックの実装を確かめた。
+
+**問題なし：H.264 のエンコーダー**
+- 収録（Stage1）は Media Foundation の SinkWriter（`MfRecordingEncoder`）。GPU があれば GPU、無ければ Windows 標準のエンコーダー
+- 書き出しは同梱した ffmpeg の `h264_nvenc` / `h264_qsv` / `h264_amf` / `h264_mf`。どれも GPU のメーカーか Windows のエンコーダーを呼ぶだけ
+- libx264 は同梱しない（2026-12-05 の決定、implementation-plan §5.2-13）。`build/package.ps1` が libx264 や `--enable-gpl` / `--enable-nonfree` の混入を検出して止める
+
+**残る点：同梱した ffmpeg が自前で持つ実装**（`build/ffmpeg/build.sh` の configure）
+1. **H.264 のデコーダー**（`--enable-decoder=h264`）：収録した MP4 を書き出しで読むのに使う。ffmpeg 自身のソフトウェア実装で、H.264 の特許プール（Via LA の AVC）の対象になりうる
+   - AVC のライセンスは年 10 万本まで無償の枠がある（数百円の規模なら費用は 0 だが、形式上はライセンスの締結が前提）
+   - 避けるなら、デコードを Windows（Media Foundation の SourceReader）に任せて、生の映像を ffmpeg に渡す形に変える（大きな変更）
+2. **AAC のエンコーダー**（`--enable-encoder=aac`）：ffmpeg 自身の実装。AAC の特許プールの対象になりうる
+   - 避けるなら、ffmpeg の `aac_mf`（Windows の AAC エンコーダーを呼ぶ）に替える。ただし Windows の AAC エンコーダーは 96 / 128 / 160 / 192kbps だけで、メール用（モノラル 64kbps）の設定が使えない
+
+**判断（未決）**：Store で有料にするか、無料にするか。上の 2 点を直してから有料にするか、規模が小さいうちはそのまま有料にするか、を決める。
