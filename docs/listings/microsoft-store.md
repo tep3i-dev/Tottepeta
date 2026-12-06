@@ -1,6 +1,6 @@
 # Microsoft Store の掲載文（下書き）
 
-Partner Center の「Store の掲載情報」に写して使う。値段（有料か無料か）は未決（`docs/distribution-plan.md` の「判断（未決）」）。
+Partner Center の「Store の掲載情報」に写して使う。値段は有料（2026-12-06 決定）。金額は未決（`docs/distribution-plan.md`）。
 
 ## 共通
 
