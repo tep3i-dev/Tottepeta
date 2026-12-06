@@ -7,23 +7,27 @@ public class FfmpegArgumentsTests
 {
     private static readonly TrimRange Trim = new(TimeSpan.FromSeconds(1.5), TimeSpan.FromSeconds(61.5));
     private static readonly PixelSize FullHd = new(1920, 1080);
+    private const string VideoPipe = @"\\.\pipe\tottepeta-test";
 
     /// <summary>画質基準（見積もりが小さい）か、上限から逆算した2パス（見積もりが大きい）の計画。</summary>
     private static ExportPlan Plan(ExportPreset preset, bool audio, bool twoPass = false, PixelSize? output = null) =>
         new ExportPlanner().Plan(preset, Trim.Duration, audio ? 2 : 0, output ?? FullHd, twoPass ? 100_000_000 : 1_000_000).Plan!;
 
     private static IReadOnlyList<IReadOnlyList<string>> Build(ExportPlan plan, string? cursor = null, PixelRect? crop = null) =>
-        FfmpegArguments.Build("in.mp4", FullHd, plan.HasAudio ? ["mic.wav"] : [], "out.mp4", Trim, plan, "log", "NUL", cursor, crop);
+        FfmpegArguments.Build(VideoPipe, FullHd, plan.HasAudio ? ["mic.wav"] : [], "out.mp4", Trim, plan, "log", "NUL", cursor, crop);
 
     [Fact]
     public void AacEncoder_IsTheOneTheProbeChose()
     {
         var plan = Plan(ExportPreset.Mail, true);
-        var output = FfmpegArguments.Build("in.mp4", FullHd, ["mic.wav"], "out.mp4", Trim, plan, "log", "NUL", aacEncoder: "aac")[^1];
+        var output = FfmpegArguments.Build(VideoPipe, FullHd, ["mic.wav"], "out.mp4", Trim, plan, "log", "NUL", aacEncoder: "aac")[^1];
         Assert.Equal("aac", ValueAfter(output, "-c:a"));
     }
 
     private static string ValueAfter(IReadOnlyList<string> args, string flag) => args[args.ToList().IndexOf(flag) + 1];
+
+    /// <summary>入力（映像のパイプ）と出力の両方に付くオプションの、後ろ側（出力・カーソルの入力）の値。</summary>
+    private static string LastValueAfter(IReadOnlyList<string> args, string flag) => args[args.ToList().LastIndexOf(flag) + 1];
 
     private const string Scale1080 = "scale=1920:1080:flags=lanczos:in_color_matrix=bt709:out_color_matrix=bt709:in_range=tv:out_range=tv";
 
@@ -64,13 +68,13 @@ public class FfmpegArgumentsTests
 
         Assert.Equal("libx264", ValueAfter(output, "-c:v"));
         Assert.Equal("slower", ValueAfter(output, "-preset"));
-        Assert.Equal("yuv420p", ValueAfter(output, "-pix_fmt"));
+        Assert.Equal("yuv420p", LastValueAfter(output, "-pix_fmt"));
         Assert.Equal("bt709", ValueAfter(output, "-colorspace"));
         Assert.Equal("bt709", ValueAfter(output, "-color_primaries"));
         Assert.Equal("bt709", ValueAfter(output, "-color_trc"));
         Assert.Equal("tv", ValueAfter(output, "-color_range"));
         Assert.Equal("+faststart", ValueAfter(output, "-movflags"));
-        Assert.Equal("mp4", ValueAfter(output, "-f"));
+        Assert.Equal("mp4", LastValueAfter(output, "-f"));
         Assert.Equal("aac_mf", ValueAfter(output, "-c:a"));
         Assert.Equal(audioBps, ValueAfter(output, "-b:a"));
     }
@@ -82,13 +86,34 @@ public class FfmpegArgumentsTests
         Assert.Equal("slow", ValueAfter(output, "-preset"));
     }
 
-    [Fact]
-    public void Trim_UsesInputSeekAndDuration()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Video_IsRawNv12FromThePipe_AtTheRecordingRate(bool twoPass)
     {
-        var args = Build(Plan(ExportPreset.HighQuality, false))[0].ToList();
+        foreach (var args in Build(Plan(ExportPreset.Mail, true, twoPass), "cur.txt"))
+        {
+            var list = args.ToList();
+            int i = list.IndexOf(VideoPipe);
+            Assert.Equal("-i", list[i - 1]);
+            Assert.Equal(list.IndexOf("-i"), i - 1);   // 映像が入力 0
+            Assert.Equal(
+                ["-f", "rawvideo", "-pix_fmt", "nv12", "-video_size", "1920x1080", "-framerate", "24",
+                 "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-color_range", "tv"],
+                list[(i - 17)..(i - 1)]);
+        }
+    }
 
-        Assert.True(args.IndexOf("-ss") < args.IndexOf("-i"));
-        Assert.Equal("1.500", ValueAfter(args, "-ss"));
+    [Fact]
+    public void Trim_SeeksOnlyTheAudio_AndLimitsTheDuration()
+    {
+        // 映像はトリムの開始位置から流れてくる（シークは読み込み側）。音声の WAV だけ入力シークする。
+        var args = Build(Plan(ExportPreset.HighQuality, true))[0].ToList();
+
+        int ss = args.IndexOf("-ss");
+        Assert.Equal("1.500", args[ss + 1]);
+        Assert.Equal("mic.wav", args[ss + 3]);
+        Assert.Equal(1, args.Count(a => a == "-ss"));
         Assert.Equal("60.000", ValueAfter(args, "-t"));
     }
 
@@ -121,7 +146,7 @@ public class FfmpegArgumentsTests
     public void TwoAudioInputs_AreMixedWithoutNormalizing_AfterCursorInput()
     {
         var plan = Plan(ExportPreset.HighQuality, true);
-        var output = FfmpegArguments.Build("in.mp4", FullHd, ["mic.wav", "system.wav"], "out.mp4", Trim, plan, "log", "NUL", "cur.txt")[^1];
+        var output = FfmpegArguments.Build(VideoPipe, FullHd, ["mic.wav", "system.wav"], "out.mp4", Trim, plan, "log", "NUL", "cur.txt")[^1];
 
         var graph = ValueAfter(output, "-filter_complex");
         Assert.Contains("[v]", graph);
@@ -136,7 +161,7 @@ public class FfmpegArgumentsTests
     public void AudioInputs_MustMatchPlan()
     {
         Assert.Throws<ArgumentException>(() =>
-            FfmpegArguments.Build("in.mp4", FullHd, [], "out.mp4", Trim, Plan(ExportPreset.Mail, true), "log", "NUL"));
+            FfmpegArguments.Build(VideoPipe, FullHd, [], "out.mp4", Trim, Plan(ExportPreset.Mail, true), "log", "NUL"));
     }
 
     [Theory]
@@ -153,15 +178,15 @@ public class FfmpegArgumentsTests
             Assert.DoesNotContain("-nostdin", args);
             Assert.DoesNotContain("-vf", args);
             Assert.Equal("-i", args[args.ToList().IndexOf("pipe:0") - 1]);
-            Assert.Equal("256x256", ValueAfter(args, "-video_size"));
+            Assert.Equal("256x256", LastValueAfter(args, "-video_size"));
             Assert.Equal("[v]", ValueAfter(args, "-map"));
             var graph = ValueAfter(args, "-filter_complex");
-            // スプライトは BT.709 で YUV にしてから重ねる。
-            Assert.StartsWith("[1:v]scale=out_color_matrix=bt709:out_range=tv,format=yuva420p,sendcmd=f=cur.txt[cur]", graph);
+            // 録画の NV12 は重ねる前に yuv420p に並べ替え、スプライトは BT.709 で YUV にしてから重ねる。
+            Assert.StartsWith("[0:v]format=yuv420p[src];[1:v]scale=out_color_matrix=bt709:out_range=tv,format=yuva420p,sendcmd=f=cur.txt[cur];[src][cur]", graph);
             Assert.Contains("overlay@cursor=x=0:y=0:eval=frame", graph);
             Assert.EndsWith($"fps={plan.Fps},{Scale1080}[v]", graph);
-            // トリムの入力シークは録画ファイル側だけに掛かる。
-            Assert.True(args.ToList().IndexOf("-ss") < args.ToList().IndexOf("-i"));
+            // 0: 録画の映像（パイプ）、1: カーソル（標準入力）。
+            Assert.True(args.ToList().IndexOf(VideoPipe) < args.ToList().IndexOf("pipe:0"));
         }
         Assert.Equal("aac_mf", ValueAfter(passes[^1], "-c:a"));
     }
@@ -182,7 +207,7 @@ public class FfmpegArgumentsTests
         var passes = Build(plan, crop: crop);
 
         Assert.All(passes, p => Assert.Equal(
-            "fps=24,crop=640:360:100:50,scale=426:240:flags=lanczos:in_color_matrix=bt709:out_color_matrix=bt709:in_range=tv:out_range=tv",
+            "format=yuv420p,fps=24,crop=640:360:100:50,scale=426:240:flags=lanczos:in_color_matrix=bt709:out_color_matrix=bt709:in_range=tv:out_range=tv",
             ValueAfter(p, "-vf")));
     }
 
@@ -202,9 +227,22 @@ public class FfmpegArgumentsTests
     {
         // 高さ 576 以下の録画は Windows の変換で BT.601 になっている。
         var plan = Plan(ExportPreset.HighQuality, false, output: new PixelSize(800, 500));
-        var output = FfmpegArguments.Build("in.mp4", new PixelSize(800, 500), [], "out.mp4", Trim, plan, "log", "NUL")[^1];
+        var output = FfmpegArguments.Build(VideoPipe, new PixelSize(800, 500), [], "out.mp4", Trim, plan, "log", "NUL")[^1];
 
         Assert.Contains("in_color_matrix=bt601:out_color_matrix=bt709", ValueAfter(output, "-vf"));
+    }
+
+    [Fact]
+    public void SmallRecording_CursorSpriteUsesTheRecordingMatrix_AndInputIsTaggedBt601()
+    {
+        // 後段の scale が BT.601 → BT.709 に揃えるので、スプライトも BT.601 で YUV にしてから重ねる。
+        var small = new PixelSize(800, 500);
+        var plan = Plan(ExportPreset.HighQuality, false, output: small);
+        var output = FfmpegArguments.Build(VideoPipe, small, [], "out.mp4", Trim, plan, "log", "NUL", "cur.txt")[^1];
+
+        Assert.Contains("[1:v]scale=out_color_matrix=bt601:out_range=tv,format=yuva420p,", ValueAfter(output, "-filter_complex"));
+        Assert.Equal("bt470bg", ValueAfter(output, "-colorspace"));   // 入力（パイプ）の記録
+        Assert.Equal("bt709", LastValueAfter(output, "-colorspace"));  // 出力の記録
     }
 
     [Fact]
@@ -214,7 +252,7 @@ public class FfmpegArgumentsTests
         var output = Build(plan)[^1];
 
         Assert.Equal(15, plan.Fps);
-        Assert.Equal($"fps=15,{Scale1080}", ValueAfter(output, "-vf"));
+        Assert.Equal($"format=yuv420p,fps=15,{Scale1080}", ValueAfter(output, "-vf"));
         Assert.Equal("150", ValueAfter(output, "-g"));
     }
 
@@ -222,15 +260,17 @@ public class FfmpegArgumentsTests
     public void Analysis_IsFastCrfEncodeWithPerFrameStats()
     {
         var crop = new PixelRect(0, 0, 1280, 720);
-        var args = FfmpegArguments.BuildAnalysis("in.mp4", FullHd, crop, new PixelSize(1280, 720), "stats.txt", "NUL").ToList();
+        var args = FfmpegArguments.BuildAnalysis(VideoPipe, FullHd, crop, new PixelSize(1280, 720), "stats.txt", "NUL").ToList();
 
         Assert.Equal("veryfast", ValueAfter(args, "-preset"));
         Assert.Equal("23", ValueAfter(args, "-crf"));
         Assert.Equal("stats.txt", ValueAfter(args, "-stats_enc_post"));
         Assert.Equal("{t} {size}", ValueAfter(args, "-stats_enc_post_fmt"));
-        Assert.StartsWith("fps=24,crop=1280:720:0:0,scale=1280:720:", ValueAfter(args, "-vf"));
+        Assert.StartsWith("format=yuv420p,fps=24,crop=1280:720:0:0,scale=1280:720:", ValueAfter(args, "-vf"));
         Assert.Contains("-an", args);
         Assert.DoesNotContain("-ss", args);   // トリムを変えても解析し直さなくて済むよう、録画全体を解析する
+        Assert.Equal("rawvideo", ValueAfter(args, "-f"));
+        Assert.Equal(VideoPipe, ValueAfter(args, "-i"));
         Assert.Equal("NUL", args[^1]);
     }
 }

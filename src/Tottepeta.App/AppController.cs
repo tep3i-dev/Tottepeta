@@ -220,7 +220,7 @@ public sealed class AppController
     }
 
     /// <summary>
-    /// 復元する録画の長さ。正しく止めた録画は記録した長さ、途中で落ちた録画は WAV のヘッダを直し、ffmpeg で書けた分の長さを読む。
+    /// 復元する録画の長さ。正しく止めた録画は記録した長さ、途中で落ちた録画は WAV のヘッダを直し、Media Foundation で書けた分の長さを読む。
     /// </summary>
     private async Task<TimeSpan?> RecoverableDurationAsync(string video, RecordingManifest manifest)
     {
@@ -239,18 +239,15 @@ public sealed class AppController
         }
 
         TimeSpan? probed = null;
-        if (await _services.Ffmpeg is { } ffmpeg)
+        try
         {
-            try
-            {
-                probed = await FfmpegMediaInfo.DurationAsync(ffmpeg.Path, video);
-            }
-            catch (Exception ex)
-            {
-                Log.Error("残っていた録画の長さを読めませんでした", ex);
-            }
+            probed = await Task.Run(() => MfMediaInfo.Duration(video));
         }
-        // ffmpeg が無いときは記録した経過時間で代える（書き出しはできないが、プレビューで確かめられる）。
+        catch (Exception ex)
+        {
+            Log.Error("残っていた録画の長さを読めませんでした", ex);
+        }
+        // 読めないときは記録した経過時間で代える（プレビューで確かめられる）。
         return probed is { } p && p > TimeSpan.Zero ? p : manifest.Elapsed;
     }
 
