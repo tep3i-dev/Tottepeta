@@ -6,7 +6,7 @@
 
 ## やったこと
 
-### 1. アプリ側（コミット 1）
+### 1. アプリ側（コミット 1：cef1ee9）
 - `Tottepeta.Windows/Export/MfVideoReader.cs`：SourceReader で NV12 にデコード。余白（高さ 16 の倍数・ピッチ）を除いて録画の大きさちょうどの NV12 を書く。ピッチ＝幅なら面ごとにコピーせず書く
 - `Tottepeta.Windows/Export/RawVideoFeed.cs`：名前付きパイプ（`\\.\pipe\tottepeta-<guid>`、CurrentUserOnly、1 インスタンス）を作り、ffmpeg が開いたら流す。シーク → 一定 fps に並べ直し → 範囲の終わりで読むのをやめる
 - `Tottepeta.Windows/Export/MfMediaInfo.cs`：録画の長さ。MF_PD_DURATION が無い（落ちた録画）ときは圧縮サンプルを最後までたどる（デコードしない）。`FfmpegMediaInfo` と `Core/Export/FfmpegDuration`（とそのテスト）は削除。復元は ffmpeg が無くても長さを読める
@@ -15,7 +15,7 @@
 - `FfmpegExportTranscoder`：各パス（2 パス・作り直しを含む）と予想サイズの解析のたびにパイプを作り直して流す。読み込みの失敗は ffmpeg の終了コードより先に確かめて失敗にする（途中でパイプを閉じると ffmpeg は正常終了してしまうため）
 - `AppController`：復元の長さを `MfMediaInfo` で読む
 
-### 2. ffmpeg のビルド（コミット 2。コミット 1 の時点では未コミット）
+### 2. ffmpeg のビルド（コミット 2）
 - `build/ffmpeg/build.sh`：`--enable-demuxer=wav,rawvideo`、`--enable-decoder=pcm_s16le,rawvideo`、`--enable-parser=h264` を削除（mov demuxer・h264 デコーダ・h264 パーサを外す）
 - `.github/workflows/ffmpeg-deps.yml` の動作確認：rawvideo / wav の demuxer、rawvideo / pcm_s16le のデコーダがあること、h264 デコーダと mov demuxer が無いことを確かめる（r7 に当てて、両方を検出して止まることを確認済み）
 

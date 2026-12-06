@@ -72,6 +72,13 @@ jobs:
           # -match は大文字小文字を区別せず、aac_mf の説明文の「AAC via」にも当たるため、-cmatch で名前の列だけを見る
           if ($enc -cmatch '(?m)^\s*A\S{5}\s+aac\s') { throw 'bundled build must not contain the native aac encoder' }
           foreach ($f in 'fps', 'crop', 'scale', 'overlay', 'sendcmd', 'format', 'pan', 'amix', 'aresample', 'aformat') { if ($flt -notmatch "\s$f\s") { throw "missing filter $f" } }
+          # 録画は Media Foundation でデコードして rawvideo で渡す。ffmpeg 自身の H.264 デコーダと MP4 の読み込みは特許の都合で同梱しない
+          $dem = & $ff -hide_banner -demuxers | Out-String
+          $dec = & $ff -hide_banner -decoders | Out-String
+          foreach ($d in 'rawvideo', 'wav') { if ($dem -notmatch "\s$d\s") { throw "missing demuxer $d" } }
+          foreach ($d in 'rawvideo', 'pcm_s16le') { if ($dec -notmatch "\s$d\s") { throw "missing decoder $d" } }
+          if ($dec -cmatch '(?m)^\s*V\S{5}\s+h264\s') { throw 'bundled build must not contain the native h264 decoder' }
+          if ($dem -cmatch '(?m)^\s*D\S*\s+mov,') { throw 'bundled build must not contain the mov/mp4 demuxer' }
           if ($help -notmatch '-stats_enc_post') { throw 'missing -stats_enc_post' }
           $ver = & $ff -hide_banner -version | Out-String
           if ($ver -match 'enable-nonfree') { throw 'nonfree build is not distributable' }

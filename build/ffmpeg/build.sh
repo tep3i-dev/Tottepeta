@@ -102,6 +102,9 @@ fi
 
 # --- ffmpeg。書き出し・解析・機能確認（FfmpegProbe）で使うものだけを有効にする。
 #     --disable-autodetect で、意図しない（nonfree や GPL の）部品が紛れ込まないようにする。--enable-nonfree は絶対に付けない。
+#     録画（H.264 / MP4）は ffmpeg に読ませない。アプリが Media Foundation でデコードし、rawvideo（NV12）をパイプで渡す
+#     （ffmpeg 自身の H.264 デコーダは特許の都合で同梱しない。docs/distribution-plan.md「特許の確認」）。
+#     そのため読み込みに要るのは、映像とカーソルのパイプの rawvideo と、音声（入力ごとの WAV）の wav / pcm_s16le だけ。
 #     h264_mf（mfenc.c）は D3D11 の型を前提にしているため、自動検出を止めた分 d3d11va を明示的に有効にする。
 cd "$SRC/ffmpeg"
 make distclean >/dev/null 2>&1 || true
@@ -114,9 +117,8 @@ run ffmpeg-configure ./configure \
   --disable-ffplay --disable-ffprobe \
   --enable-w32threads \
   --enable-protocol=file,pipe \
-  --enable-demuxer=mov,wav,rawvideo \
-  --enable-decoder=h264,pcm_s16le,rawvideo \
-  --enable-parser=h264 \
+  --enable-demuxer=wav,rawvideo \
+  --enable-decoder=pcm_s16le,rawvideo \
   --enable-muxer=mp4,null \
   --enable-bsf=h264_metadata \
   --enable-encoder=aac_mf,h264_mf,h264_amf,h264_nvenc,h264_qsv \
