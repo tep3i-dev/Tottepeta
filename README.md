@@ -6,6 +6,8 @@
 
 # Tottepeta
 
+<sub><i>Snap it, stick it.</i></sub>
+
 ### 録って、そのままコピー＆ペースト
 
 画面を録画して、**メールやチャットにそのまま貼れる軽い MP4ファイル** にする Windows アプリです。<br>
