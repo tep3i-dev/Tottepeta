@@ -69,7 +69,8 @@ jobs:
           foreach ($e in 'aac_mf', 'h264_mf', 'h264_amf', 'h264_nvenc', 'h264_qsv') { if ($enc -notmatch "\s$e\s") { throw "missing encoder $e" } }
           if ($enc -match '\slibx264\s') { throw 'LGPL build must not contain libx264' }
           # ffmpeg 自身の AAC 実装は特許の都合で同梱しない（docs/distribution-plan.md「特許の確認」）。音声は aac_mf を使う
-          if ($enc -match '\saac\s') { throw 'bundled build must not contain the native aac encoder' }
+          # -match は大文字小文字を区別せず、aac_mf の説明文の「AAC via」にも当たるため、-cmatch で名前の列だけを見る
+          if ($enc -cmatch '(?m)^\s*A\S{5}\s+aac\s') { throw 'bundled build must not contain the native aac encoder' }
           foreach ($f in 'fps', 'crop', 'scale', 'overlay', 'sendcmd', 'format', 'pan', 'amix', 'aresample', 'aformat') { if ($flt -notmatch "\s$f\s") { throw "missing filter $f" } }
           if ($help -notmatch '-stats_enc_post') { throw 'missing -stats_enc_post' }
           $ver = & $ff -hide_banner -version | Out-String
