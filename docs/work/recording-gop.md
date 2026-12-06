@@ -47,3 +47,18 @@ dev（bf90ae3）から切った作業ブランチ。docs/work/mf-decode.md の�
 - NVIDIA（NVENC）・Intel（QSV）のハードウェアエンコーダでは未確認。効かなければログ（「キーフレーム間隔が指定と違います」）で分かる。そのときは MF_MT_MAX_KEYFRAME_SPACING を出力の型に足すのが次の手
 - SetInputMediaType が例外を出すときの試し直しの経路は、この PC では起きないので通していない（従来の「レート制御を外して試し直す」の拡張）
 - アプリの画面からの通し（録画 → トリム → 書き出し）はしていない。ハーネスから本物の MfRecordingEncoder / MfVideoReader / FfmpegExportTranscoder を呼んで確かめた
+
+## 実際の画面での確認（2026-12-06、f7c1239）
+
+使い捨てのハーネスで、アプリと同じ部品（RecordingPipeline・WgcScreenCapturer・MfRecordingEncoder・PollingCursorStateSource、音声なし）を使い、主モニタ全体（3440×1440）を 80 秒録画した。書き出しは同梱の ffmpeg r8（SHA256 は deps.json と一致。FfmpegProbe の選択は Amf と aac_mf）、設定は既定の「標準」でカーソルあり。
+
+| | bf90ae3（前） | f7c1239（後） |
+|---|---|---|
+| キーフレーム | 0 秒の 1 個だけ | 2 秒ごとに 41 個 |
+| 大きさ（中身が同じではないので目安） | 119.9 MB | 96.9 MB（約 −19%） |
+| 末尾 5 秒の書き出し（3 回） | 9.17〜9.28 秒 | 1.69〜1.75 秒 |
+| 先頭 5 秒の書き出し | 1.46 秒 | 1.47 秒 |
+
+- 書き出したファイルはどれも 5.000 秒・120 コマで、最後までデコードできた。先頭のコマはトリム開始のコマと一致した
+- 「キーフレーム間隔が指定と違います」「受け付けませんでした」のログは出なかった。dotnet test は 146 件すべて成功
+- 未確認：アプリの画面から操作しての通し、NVIDIA / Intel の GPU、Windows 10
