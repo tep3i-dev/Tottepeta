@@ -66,6 +66,28 @@ https://github.com/user-attachments/assets/73db9b63-cce6-45c8-ae64-ff4b44d6a55f
 
 ## 🛠 Fine-tuning
 
+### Record your mic and PC audio
+
+Turn on マイク (Mic) and PCの音 (PC audio) on the launcher's bottom row (they turn blue) to record sound along with the video. The mic is your Windows default microphone. PC audio is just that app's sound when you record a window, or the whole PC's sound for a region or full screen. With both on, they are mixed into a single audio track. If your PC has no microphone, the Mic button doesn't appear.
+
+<img src="docs/images/launcher-toggles.png" alt="The launcher with Mic, PC audio and Cursor all turned on (blue) on the bottom row" width="640">
+
+While recording, a level meter for each input appears next to the stop button on the recording bar. On the save screen you can choose, per input, whether to include it; the meter next to each shows whether there's sound at the playback position.
+
+<img src="docs/images/audio-options.png" alt="The bottom of the save screen: checkboxes for mic audio, PC audio and include mouse cursor, with level meters" width="720">
+
+### Show the cursor and clicks
+
+With カーソル (Cursor) on, the cursor in the video gets a translucent circle around it, and a ring spreads out where you click, so viewers can see exactly what you pressed. The cursor isn't burned into the recording; it's added when you save. So even after recording, you can include or leave it out with マウスカーソルを含める (Include mouse cursor) on the save screen.
+
+<img src="docs/images/cursor.gif" alt="A clip from the video saved above: a yellow circle around the cursor, and a red ring spreading out the moment the cube is clicked" width="600">
+
+### Keep the launcher on top
+
+Click the pin at the bottom right of the launcher (it turns blue) to keep the launcher in front of other windows instead of hiding behind them. You can start recording right away while working in the app you want to capture. Click it again to turn it off.
+
+<img src="docs/images/pin.png" alt="The pin at the bottom right of the launcher turned on (blue), with the Always on top tooltip" width="640">
+
 ### Start recording when you're ready
 
 By default, recording starts as soon as you select the region. To get set up first, open ⚙ on the launcher and, under 録画の開始 (Start recording), choose 録画バーのボタンで (with the recording bar button, Ctrl+Shift+Alt+S).
