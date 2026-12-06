@@ -66,7 +66,7 @@ Here is the actual video saved in the walkthrough above (Standard, 1.5 MB).
 
 https://github.com/user-attachments/assets/73db9b63-cce6-45c8-ae64-ff4b44d6a55f
 
-## 🛠 Fine-tuning
+## ✎ Fine-tuning
 
 ### Record your mic and PC audio
 
@@ -112,7 +112,7 @@ To send only part of the picture, check 映像を切り抜く (Crop video). A fr
 
 <img src="docs/images/crop.png" alt="Crop video: a white frame on the preview surrounds only the 3D viewport, the area outside is dimmed, and the estimated sizes reflect the cropped video" width="720">
 
-## 🎞 Works with anything on screen
+## ▷ Works with anything on screen
 
 Record what you do on the desktop and in all kinds of apps.
 
@@ -170,7 +170,7 @@ The next time you start it, you can recover what was recorded so far. Logs are a
 Yes. Set the `TOTTEPETA_FFMPEG` environment variable to the path of your ffmpeg.exe and it will be used instead of the bundled one.
 </details>
 
-## 🛠 For developers
+## ❯ For developers
 
 <details>
 <summary>Build, project layout, and releases</summary>
@@ -230,7 +230,7 @@ Tottepeta is free and open source. If you like it, you can support it here:
 - **GitHub Sponsors**: … coming soon
 - **BOOTH** (Japanese shop): a supporter edition, identical to the free download … coming soon
 
-## 📄 License
+## § License
 
 Tottepeta is released under the [MIT License](LICENSE).
 The names "Tottepeta" and "録ってペタッ" and the logo (icon) are not covered by the MIT License. If you distribute a modified or derived version, please use a different name and icon.
