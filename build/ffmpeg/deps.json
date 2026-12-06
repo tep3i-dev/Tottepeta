@@ -1,7 +1,7 @@
 {
   "_comment": "アプリのリリースに同梱する ffmpeg。ffmpeg-deps ワークフローで作ったリリースのタグと、その SHA256SUMS を写す。空のままではリリースを作れない。",
-  "tag": "ffmpeg-deps-8.1.3-r7",
+  "tag": "ffmpeg-deps-8.1.3-r8",
   "sha256": {
-    "ffmpeg-lgpl-win64.zip": "cd4ac03c1149f022af1fa648771e574e503e7e13606a2dd81b96b552c76fb6d6",
-    "ffmpeg-lgpl-sources.tar": "e15d5e959a1c42e025ee74a8ec6628104fbbdb9b24865c69030572ef635bbd11"  }
+    "ffmpeg-lgpl-win64.zip": "8a4261d600da42d8a5fb9b7f85dc10922a840af13080e32137b8b0479262b5ab",
+    "ffmpeg-lgpl-sources.tar": "eac2b85d97450f699552e9853f1d811fd815ccc94fd701b98cec390bb16254eb"  }
 }
