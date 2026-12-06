@@ -141,7 +141,7 @@ https://github.com/user-attachments/assets/73db9b63-cce6-45c8-ae64-ff4b44d6a55f
 - Windows 10 バージョン 2004（ビルド 19041）以降、または Windows 11
 - 書き出しには、PC の GPU（NVIDIA / AMD / Intel）か、Windows 標準のエンコーダを使います
 
-## ✈ あるかもしれない質問
+## ➢ あるかもしれない質問
 
 <details>
 <summary>録画バーや赤い枠が動画に写りませんか？</summary>
