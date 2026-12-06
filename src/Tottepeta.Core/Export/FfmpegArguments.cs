@@ -8,6 +8,9 @@ namespace Tottepeta.Core.Export;
 /// Stage2 書き出しの ffmpeg 引数を組み立てる（純粋関数）。
 /// 出力は H.264 (yuv420p) + AAC / MP4 固定。<c>-pix_fmt yuv420p</c> と <c>-movflags +faststart</c> は外さないこと（仕様§4）。
 /// 色は BT.709（リミテッドレンジ）に統一し、ファイルにも明記する（書かないと再生側の推測で色がずれることがある）。
+/// 録画の映像は ffmpeg に読ませず、Media Foundation でデコードした NV12 を名前付きパイプから rawvideo で受け取る
+/// （ffmpeg 自身の H.264 デコーダを配布物に含めないため。docs/distribution-plan.md「特許の確認」）。
+/// パイプには書き出す範囲の先頭から <see cref="SourceFps"/> の一定間隔で並べたフレームを流す（<see cref="ConstantFrameRateSchedule"/>）。
 /// </summary>
 public static class FfmpegArguments
 {
@@ -16,12 +19,24 @@ public static class FfmpegArguments
     /// <summary>キーフレーム間隔（秒）。静止の多い資料画面では長めにして容量を本文へ回す。</summary>
     private const int KeyframeIntervalSeconds = 10;
 
-    /// <summary>モノラル（FC）でもステレオでも、減衰させずにステレオにする。</summary>
     /// <summary>同梱版の AAC エンコーダ（Windows の AAC エンコーダ）。</summary>
     public const string DefaultAacEncoder = "aac_mf";
 
+    /// <summary>パイプで受け取る録画の映像のフレームレート（収録と同じ）。</summary>
+    public const int SourceFps = RecordingPipeline.Fps;
+
+    /// <summary>
+    /// パイプの NV12 を、最初に yuv420p へ並べ替える（大きさを変えないので画素は変わらない）。
+    /// NV12 のまま変換式の変わる scale（BT.601 → BT.709）や overlay に入れると、ffmpeg が MP4 を直接読んでいたとき
+    /// （デコーダの出力は yuv420p）と丸めが変わり、書き出しの結果がわずかに違ってしまう（実測）。
+    /// </summary>
+    private const string SourceFormat = "format=yuv420p";
+
+    /// <summary>モノラル（FC）でもステレオでも、減衰させずにステレオにする。</summary>
     private const string StereoPan = "pan=stereo|FL=FL+FC|FR=FR+FC";
 
+    /// <param name="videoInput">録画の映像を流す名前付きパイプ（トリムの開始位置からの NV12。<see cref="SourceFps"/> の一定間隔）。</param>
+    /// <param name="sourceSize">録画の映像の大きさ（パイプのフレームの大きさ）。</param>
     /// <param name="audioInputs">書き出しに含める音声ファイル（入力ごとの WAV）。2つ以上なら混ぜて1トラックにする。</param>
     /// <param name="passLogPrefix">2パス時の統計ファイルの接頭辞（一時ディレクトリ内）。</param>
     /// <param name="nullDevice">1パス目の出力先（Windows では "NUL"）。</param>
@@ -33,7 +48,7 @@ public static class FfmpegArguments
     /// <param name="aacEncoder">音声の AAC エンコーダ（<see cref="FfmpegCapabilities.AacEncoder"/>）。</param>
     /// <returns>実行順の各パスの引数列。</returns>
     public static IReadOnlyList<IReadOnlyList<string>> Build(
-        string inputPath, PixelSize sourceSize, IReadOnlyList<string> audioInputs, string outputPath, TrimRange trim, ExportPlan plan,
+        string videoInput, PixelSize sourceSize, IReadOnlyList<string> audioInputs, string outputPath, TrimRange trim, ExportPlan plan,
         string passLogPrefix, string nullDevice, string? cursorCommandFile = null, PixelRect? crop = null, string aacEncoder = DefaultAacEncoder)
     {
         if (plan.HasAudio != audioInputs.Count > 0)
@@ -41,11 +56,11 @@ public static class FfmpegArguments
 
         return plan.Mode switch
         {
-            ExportEncodeMode.Crf => [Pass(inputPath, sourceSize, audioInputs, outputPath, trim, plan, pass: null, passLogPrefix, cursorCommandFile, crop, aacEncoder)],
+            ExportEncodeMode.Crf => [Pass(videoInput, sourceSize, audioInputs, outputPath, trim, plan, pass: null, passLogPrefix, cursorCommandFile, crop, aacEncoder)],
             ExportEncodeMode.TwoPassVbr =>
             [
-                Pass(inputPath, sourceSize, audioInputs, nullDevice, trim, plan, pass: 1, passLogPrefix, cursorCommandFile, crop, aacEncoder),
-                Pass(inputPath, sourceSize, audioInputs, outputPath, trim, plan, pass: 2, passLogPrefix, cursorCommandFile, crop, aacEncoder),
+                Pass(videoInput, sourceSize, audioInputs, nullDevice, trim, plan, pass: 1, passLogPrefix, cursorCommandFile, crop, aacEncoder),
+                Pass(videoInput, sourceSize, audioInputs, outputPath, trim, plan, pass: 2, passLogPrefix, cursorCommandFile, crop, aacEncoder),
             ],
             _ => throw new ArgumentOutOfRangeException(nameof(plan)),
         };
@@ -68,10 +83,9 @@ public static class FfmpegArguments
         [
             "-y",
             "-progress", "pipe:1", "-nostats",
-            // -ss を入力前に置く入力シーク。再エンコード時はフレーム精度で切れる。
-            "-ss", Seconds(trim.Start),
-            "-i", input,
         ]);
+        // 映像はトリムの開始位置から流れてくるので、シークしない。
+        a.AddRange(RawVideoInput(input, sourceSize));
 
         if (withCursor)
         {
@@ -93,9 +107,11 @@ public static class FfmpegArguments
 
         var graph = new List<string>();
         if (withCursor)
-            // スプライトは BGRA のため、重ねる前に BT.709 で YUV にしておく（自動変換は BT.601 で、色がずれる）。
-            graph.Add($"[1:v]scale=out_color_matrix=bt709:out_range=tv,format=yuva420p,sendcmd=f={cursorCommandFile}[cur];"
-                + $"[0:v][cur]{CursorLayer.OverlayName}=x=0:y=0:eval=frame,{videoTail}[v]");
+            // スプライトは BGRA のため、重ねる前に録画と同じ変換式で YUV にしておく。後段の scale が録画の変換式から BT.709 に
+            // 揃えるので、スプライトもそれに合わせる（常に BT.709 にすると、BT.601 の小さい録画で色が二重に変換されてずれる）。
+            graph.Add($"[0:v]{SourceFormat}[src];"
+                + $"[1:v]scale=out_color_matrix={RecordingColor.FfmpegMatrix(sourceSize.Height)}:out_range=tv,format=yuva420p,sendcmd=f={cursorCommandFile}[cur];"
+                + $"[src][cur]{CursorLayer.OverlayName}=x=0:y=0:eval=frame,{videoTail}[v]");
         if (audioInputs.Count > 1)
         {
             // amix は最初の入力のチャンネル構成に合わせるため、モノラルのマイクが先だと PC の音までモノラルになる。
@@ -112,7 +128,7 @@ public static class FfmpegArguments
         if (graph.Count > 0) a.AddRange(["-filter_complex", string.Join(';', graph)]);
 
         if (withCursor) a.AddRange(["-map", "[v]"]);
-        else a.AddRange(["-map", "0:v:0", "-vf", videoTail]);
+        else a.AddRange(["-map", "0:v:0", "-vf", $"{SourceFormat},{videoTail}"]);
 
         if (audioInputs.Count == 1) a.AddRange(["-map", $"{firstAudio}:a:0"]);
         else if (audioInputs.Count > 1) a.AddRange(["-map", "[a]"]);
@@ -155,21 +171,37 @@ public static class FfmpegArguments
     }
 
     /// <summary>
+    /// 録画の映像の入力（Media Foundation でデコードした NV12 を、時刻のない一定間隔のフレームとして受け取る）。
+    /// 色の記録は録画ファイルと同じものを付ける（<see cref="RecordingColor"/>）。rawvideo には記録が無い。
+    /// 記録が分からない（unknown）映像にカーソルを重ねると、ffmpeg がスプライトを BT.601 とみなして変換し直すことがある
+    /// （MP4 を直接読んでいたときは、1080p などでカーソルの色がこれでずれていた。実測）。
+    /// </summary>
+    private static string[] RawVideoInput(string videoInput, PixelSize sourceSize) =>
+    [
+        "-f", "rawvideo", "-pix_fmt", "nv12", "-video_size", $"{sourceSize.Width}x{sourceSize.Height}",
+        "-framerate", SourceFps.ToString(CultureInfo.InvariantCulture),
+        "-colorspace", RecordingColor.UsesBt601(sourceSize.Height) ? "bt470bg" : "bt709",
+        "-color_primaries", ColorTags, "-color_trc", ColorTags, "-color_range", "tv",
+        "-i", videoInput,
+    ];
+
+    /// <summary>
     /// 予想サイズ用の解析エンコード（録画全体、音声なし、出力は捨てる）。フレームごとの符号量を
     /// <paramref name="statsFile"/> に <c>{t} {size}</c> の形で書く（<see cref="ComplexityProfile.Parse"/> で読む）。
     /// </summary>
+    /// <param name="videoInput">録画全体の映像を流す名前付きパイプ（<see cref="Build"/> と同じ形式）。</param>
     /// <param name="encoder">書き出しと同じエンコーダ（libx264 は高速な設定で代用する）。</param>
     public static IReadOnlyList<string> BuildAnalysis(
-        string inputPath, PixelSize sourceSize, PixelRect? crop, PixelSize outputSize, string statsFile, string nullDevice,
+        string videoInput, PixelSize sourceSize, PixelRect? crop, PixelSize outputSize, string statsFile, string nullDevice,
         VideoEncoder encoder = VideoEncoder.X264)
     {
         var a = new List<string>
         {
             "-hide_banner", "-nostdin", "-y",
             "-progress", "pipe:1", "-nostats",
-            "-i", inputPath,
-            "-map", "0:v:0", "-vf", VideoChain(ExportPlanner.DefaultFps, sourceSize, crop, outputSize),
         };
+        a.AddRange(RawVideoInput(videoInput, sourceSize));
+        a.AddRange(["-map", "0:v:0", "-vf", $"{SourceFormat},{VideoChain(ExportPlanner.DefaultFps, sourceSize, crop, outputSize)}"]);
         a.AddRange(EncoderSettings.CodecArgs(encoder, outputSize, analysis: true));
         a.AddRange(EncoderSettings.QualityArgs(encoder, ComplexityProfile.ReferenceCrf));
         a.AddRange(

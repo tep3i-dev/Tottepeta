@@ -6,7 +6,7 @@ using Tottepeta.Core.Export;
 namespace Tottepeta.Windows.Export;
 
 /// <summary>
-/// Stage2：同梱の ffmpeg を子プロセスとして起動して書き出す。
+/// Stage2：同梱の ffmpeg を子プロセスとして起動して書き出す。録画の映像は Media Foundation でデコードしてパイプで渡す（<see cref="RawVideoFeed"/>）。
 /// 上限のあるプリセットは、書き出した実際の容量を確かめ、超えていれば作り直す（見積もりが外れても上限は必ず守る）。
 /// libx264 は上限から逆算した2パスで、2パスの無いエンコーダは実測に合わせて画質の段階を下げて作り直す。
 /// </summary>
@@ -53,6 +53,7 @@ public sealed class FfmpegExportTranscoder : IExportTranscoder, IExportAnalyzer
             await File.WriteAllTextAsync(Path.Combine(_workDirectory, cursorFile), CursorLayer.SendCmdScript(request.Cursor, request.Trim), cancellationToken);
         }
 
+        var video = new RawVideoFeed(request.SourcePath, request.SourceSize, request.Trim);
         try
         {
             var plan = request.Plan;
@@ -60,11 +61,11 @@ public sealed class FfmpegExportTranscoder : IExportTranscoder, IExportAnalyzer
             int levelRetries = 0;
             while (true)
             {
-                var passes = FfmpegArguments.Build(request.SourcePath, request.SourceSize, request.AudioPaths, partial, request.Trim, plan, passLog, "NUL", cursorFile, request.Crop, _aacEncoder);
+                var passes = FfmpegArguments.Build(video.PipePath, request.SourceSize, request.AudioPaths, partial, request.Trim, plan, passLog, "NUL", cursorFile, request.Crop, _aacEncoder);
                 for (int i = 0; i < passes.Count; i++)
                 {
                     int passIndex = i;
-                    await RunAsync(passes[i], request, t => progress?.Report(
+                    await RunAsync(passes[i], video, request, t => progress?.Report(
                         FfmpegProgressParser.OverallProgress(passIndex, passes.Count, t, request.Trim.Duration)), cancellationToken);
                 }
 
@@ -100,10 +101,11 @@ public sealed class FfmpegExportTranscoder : IExportTranscoder, IExportAnalyzer
         }
     }
 
-    private Task RunAsync(IReadOnlyList<string> args, ExportRequest request, Action<TimeSpan> onOutTime, CancellationToken ct) =>
-        RunAsync(args, request.Cursor is { } track ? stdin => FeedCursorSprites(stdin, track, request.Trim, ct) : null, onOutTime, ct);
+    private Task RunAsync(IReadOnlyList<string> args, RawVideoFeed video, ExportRequest request, Action<TimeSpan> onOutTime, CancellationToken ct) =>
+        RunAsync(args, video, request.Cursor is { } track ? stdin => FeedCursorSprites(stdin, track, request.Trim, ct) : null, onOutTime, ct);
 
-    private async Task RunAsync(IReadOnlyList<string> args, Action<Stream>? stdinFeed, Action<TimeSpan> onOutTime, CancellationToken ct)
+    /// <summary>ffmpeg を 1 回起動し、録画の映像（と、あればカーソルのスプライト）を流しながら終わるのを待つ。</summary>
+    private async Task RunAsync(IReadOnlyList<string> args, RawVideoFeed video, Action<Stream>? stdinFeed, Action<TimeSpan> onOutTime, CancellationToken ct)
     {
         var psi = new ProcessStartInfo(_ffmpegPath)
         {
@@ -132,10 +134,22 @@ public sealed class FfmpegExportTranscoder : IExportTranscoder, IExportAnalyzer
             if (e.Data is not null && FfmpegProgressParser.TryParseOutTime(e.Data, out var t)) onOutTime(t);
         };
 
-        if (!process.Start()) throw new ExportFailedException("書き出しを開始できませんでした。");
+        // ffmpeg が映像の入力を開く時点で待ち受けている必要があるので、起動の前にパイプを作る。
+        var pipe = video.CreatePipe();
+        try
+        {
+            if (!process.Start()) throw new ExportFailedException("書き出しを開始できませんでした。");
+        }
+        catch
+        {
+            pipe.Dispose();
+            throw;
+        }
         process.BeginErrorReadLine();
         process.BeginOutputReadLine();
 
+        using var videoCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        Task videoFeeding = video.RunAsync(pipe, videoCts.Token);
         Task feeding = stdinFeed is not null
             ? Task.Run(() => stdinFeed(process.StandardInput.BaseStream), CancellationToken.None)
             : Task.CompletedTask;
@@ -143,20 +157,52 @@ public sealed class FfmpegExportTranscoder : IExportTranscoder, IExportAnalyzer
         try
         {
             await process.WaitForExitAsync(ct);
-            await feeding;
         }
         catch (OperationCanceledException)
         {
             try { process.Kill(entireProcessTree: true); } catch { }
+            await SettleAsync(videoFeeding);
             throw;
         }
+        // ffmpeg が映像のパイプを開かずに終わった（引数の誤りなど）ときに、待ち受けを止める。
+        videoCts.Cancel();
+        await feeding;
+        var videoError = await SettleAsync(videoFeeding);
+
+        string Diagnostics(string[] lines) =>
+            $"ffmpeg {string.Join(' ', args)}{Environment.NewLine}終了コード {process.ExitCode}{Environment.NewLine}{string.Join(Environment.NewLine, lines)}";
+        string[] tail;
+        lock (stderrTail) tail = [.. stderrTail];
+
+        // 録画を読めずに途中でパイプを閉じると、ffmpeg はそこまでの映像で正常に終わってしまう。終了コードより先に確かめる。
+        if (videoError is not null)
+            throw new ExportFailedException("録画の映像を読み込めませんでした。", $"{videoError}{Environment.NewLine}{Diagnostics(tail)}")
+            {
+                Reason = videoError is InvalidDataException ? videoError.Message : $"Media Foundation のエラー（0x{videoError.HResult:X8}）",
+            };
 
         if (process.ExitCode != 0)
+            throw new ExportFailedException("書き出しに失敗しました。", Diagnostics(tail)) { Reason = ExportFailedException.PickReason(tail) };
+    }
+
+    /// <summary>
+    /// 映像を流し終えるのを待ち、録画を読めなかったときの例外を返す。ffmpeg が先に閉じた・中断した・開かなかった
+    /// （IOException・OperationCanceledException）は ffmpeg の終了コードの側で扱うので null にする。
+    /// </summary>
+    private static async Task<Exception?> SettleAsync(Task feeding)
+    {
+        try
         {
-            string[] tail;
-            lock (stderrTail) tail = [.. stderrTail];
-            string diag = $"ffmpeg {string.Join(' ', args)}{Environment.NewLine}終了コード {process.ExitCode}{Environment.NewLine}{string.Join(Environment.NewLine, tail)}";
-            throw new ExportFailedException("書き出しに失敗しました。", diag) { Reason = ExportFailedException.PickReason(tail) };
+            await feeding;
+            return null;
+        }
+        catch (Exception e) when (e is IOException or OperationCanceledException or ObjectDisposedException)
+        {
+            return null;
+        }
+        catch (Exception e)
+        {
+            return e;
         }
     }
 
@@ -191,8 +237,9 @@ public sealed class FfmpegExportTranscoder : IExportTranscoder, IExportAnalyzer
         string stats = Path.Combine(_workDirectory, "analysis-" + Guid.NewGuid().ToString("N")[..8] + ".txt");
         try
         {
-            var args = FfmpegArguments.BuildAnalysis(sourcePath, sourceSize, crop, outputSize, stats, "NUL", _encoder);
-            await RunAsync(args, stdinFeed: null, t => progress?.Report(Math.Clamp(t / duration, 0, 1)), cancellationToken);
+            var video = new RawVideoFeed(sourcePath, sourceSize, TrimRange.Full(duration));
+            var args = FfmpegArguments.BuildAnalysis(video.PipePath, sourceSize, crop, outputSize, stats, "NUL", _encoder);
+            await RunAsync(args, video, stdinFeed: null, t => progress?.Report(Math.Clamp(t / duration, 0, 1)), cancellationToken);
             return ComplexityProfile.Parse(await File.ReadAllLinesAsync(stats, cancellationToken), outputSize);
         }
         finally

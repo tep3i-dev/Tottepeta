@@ -122,14 +122,4 @@ public class RecoveryTests : IDisposable
         File.WriteAllBytes(path, new byte[100]);
         Assert.False(WavFileWriter.Repair(path));
     }
-
-    [Theory]
-    [InlineData("  Duration: 00:00:04.00, start: 0.000000, bitrate: 3511 kb/s", 4.0)]
-    [InlineData("Input #0\n  Duration: 01:02:03.50, start: 0", 3723.5)]
-    public void FfmpegDuration_Parses(string output, double seconds) =>
-        Assert.Equal(TimeSpan.FromSeconds(seconds), FfmpegDuration.Parse(output));
-
-    [Fact]
-    public void FfmpegDuration_NotAvailable_IsNull() =>
-        Assert.Null(FfmpegDuration.Parse("  Duration: N/A, bitrate: N/A"));
 }

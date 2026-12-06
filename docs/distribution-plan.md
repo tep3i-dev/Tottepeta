@@ -61,6 +61,8 @@
 
 **判断（2026-12-06 決定）**：Store は**有料**にする。これにより 1 の H.264 のデコーダーを Media Foundation の SourceReader に替える作業に着手する（下の「検証」と「変更の規模の見積もり」を参照）。Store の値段そのものは未決。
 
+**実装（2026-12-06、feat/mf-decode）**：書き出しの映像は SourceReader でデコードし、rawvideo（NV12）を名前付きパイプで ffmpeg に渡す形にした。`build.sh` から `decoder=h264`、`parser=h264`、`demuxer=mov` を外した（音声は入力ごとの WAV なので mov demuxer は不要）。同梱の ffmpeg の作り直し（ffmpeg-deps の実行と `deps.json` の更新）は未了。経過と確認の結果は docs/work/mf-decode.md。
+
 ## 検証（2026-12-06、Windows 11 26H2、手元の AMD GPU の PC）
 
 試作は scratchpad に置いた使い捨て（リポジトリには入れていない）。結果だけを残す。
@@ -86,7 +88,7 @@
 
   書き出し全体で約 2 倍。5 分の録画なら 15 秒 → 30 秒前後の見込み。フレームのコピーを減らす、パイプのバッファを大きくする、などで縮む余地はある
 - MF のハードウェアデコードの指定（`MF_READWRITE_ENABLE_HARDWARE_TRANSFORMS`）は効果がほぼなかった（D3D のデバイスを渡していないため、ソフトウェアのデコーダーのまま）
-- **未確認**：アプリが実際に録った録画（SinkWriter、RGB32 入力、画面が止まるとフレームが間引かれる可変フレームレート）、クラッシュで終了処理されなかった MP4 を SourceReader で読めるか、トリム開始位置へのシーク（キーフレームから読み進める）
+- 2026-12-06 に確認（feat/mf-decode、詳細は docs/work/mf-decode.md）：アプリが実際に録った録画、クラッシュで終了処理されなかった MP4（書けた断片まで）とも SourceReader で読める。トリム開始位置へのシーク（直前のキーフレームから読み進めて捨てる）で、開始時刻に最も近いコマから書き出せる。旧方式と比べ、カーソルなしの書き出しは映像がビット単位で一致し、速さもほぼ変わらない
 
 **変更の規模の見積もり**（調査の結果）
 - ffmpeg が MP4 を読むのは `FfmpegArguments.cs` の `Pass()` と `BuildAnalysis()` だけ。映像の入力は常に 1 本
