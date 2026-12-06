@@ -223,6 +223,16 @@ Kept to a minimum:
 WinRT (Windows.Graphics.Capture) comes from the C#/WinRT projection included in the `net10.0-windows10.0.22621.0` TFM, with no extra packages.
 </details>
 
-## 📄 Third-party notices
+## ♡ Support
+
+Tottepeta is free and open source. If you like it, you can support it here:
+
+- **GitHub Sponsors**: … coming soon
+- **BOOTH** (Japanese shop): a supporter edition, identical to the free download … coming soon
+
+## 📄 License
+
+Tottepeta is released under the [MIT License](LICENSE).
+The names "Tottepeta" and "録ってペタッ" and the logo (icon) are not covered by the MIT License. If you distribute a modified or derived version, please use a different name and icon.
 
 Licenses for the bundled software (ffmpeg, LGPL v2.1 or later, and others) are listed in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).

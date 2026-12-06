@@ -220,6 +220,16 @@ pwsh build/package.ps1 -Version 0.1.0 -FfmpegZip <ffmpeg-lgpl-win64.zip> -Ffmpeg
 WinRT（Windows.Graphics.Capture）は `net10.0-windows10.0.22621.0` TFM に含まれる C#/WinRT の投影を使い、追加のパッケージはありません。
 </details>
 
-## 📄 ライセンス表記
+## ♡ 応援する
+
+Tottepeta は無料で使えるオープンソースのアプリです。気に入ったら、次の方法で応援してもらえるとうれしいです。
+
+- **BOOTH**：応援版（中身はここで配っているものと同じです）… 準備中
+- **GitHub Sponsors**：… 準備中
+
+## 📄 ライセンス
+
+Tottepeta は [MIT License](LICENSE) で公開しています。
+ただし「Tottepeta」「録ってペタッ」の名前とロゴ（アイコン）は MIT License の対象外です。改変版や派生版を配るときは、別の名前とアイコンにしてください。
 
 同梱しているソフトウェア（ffmpeg〔LGPL v2.1 以降〕ほか）のライセンスは [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) にまとめています。
