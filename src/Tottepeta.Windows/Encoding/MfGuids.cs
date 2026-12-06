@@ -59,6 +59,8 @@ internal static class MfGuids
     // codecapi.h
     public static readonly Guid CODECAPI_AVEncCommonRateControlMode = new("1c0608e9-370c-4710-8a58-cb6181c42423");
     public const uint eAVEncCommonRateControlMode_UnconstrainedVBR = 2;
+    /// <summary>GOP の長さ（キーフレームの間隔、フレーム数）。0 はエンコーダ任せ。</summary>
+    public static readonly Guid CODECAPI_AVEncMPVGOPSize = new("95f31b26-95a4-41aa-9303-246a7fc6eef1");
 
     public const uint MFVideoInterlace_Progressive = 2;
     public const uint eAVEncH264VProfile_High = 100;

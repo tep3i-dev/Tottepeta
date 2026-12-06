@@ -1,3 +1,5 @@
+using System.Runtime.InteropServices;
+using Tottepeta.Core.Diagnostics;
 using Tottepeta.Core.Recording;
 using Vortice.MediaFoundation;
 
@@ -17,9 +19,20 @@ public sealed class MfRecordingEncoder : IRecordingEncoder
     private const double BitsPerPixel = 0.3;
 
     private readonly object _gate = new();
+    private readonly bool _allowHardware;
     private IMFSinkWriter? _writer;
     private int _videoStream = -1;
     private RecordingFormat? _format;
+
+    public MfRecordingEncoder() : this(allowHardware: true)
+    {
+    }
+
+    /// <param name="allowHardware">false で Windows 標準のソフトウェアエンコーダに限る（検証用。アプリは常に true）。</param>
+    internal MfRecordingEncoder(bool allowHardware)
+    {
+        _allowHardware = allowHardware;
+    }
 
     public void Open(string outputPath, RecordingFormat format)
     {
@@ -27,7 +40,7 @@ public sealed class MfRecordingEncoder : IRecordingEncoder
         Directory.CreateDirectory(Path.GetDirectoryName(outputPath)!);
 
         using var attrs = MediaFactory.MFCreateAttributes(2);
-        attrs.Set(MfGuids.MF_READWRITE_ENABLE_HARDWARE_TRANSFORMS, 1u);
+        attrs.Set(MfGuids.MF_READWRITE_ENABLE_HARDWARE_TRANSFORMS, _allowHardware ? 1u : 0u);
         attrs.Set(MfGuids.MF_TRANSCODE_CONTAINERTYPE, MfGuids.MFTranscodeContainerType_FMPEG4);
 
         var writer = MediaFactory.MFCreateSinkWriterFromURL(outputPath, null, attrs);
@@ -77,19 +90,96 @@ public sealed class MfRecordingEncoder : IRecordingEncoder
         input.Set(MfGuids.MF_MT_DEFAULT_STRIDE, w * 4);
         input.Set(MfGuids.MF_MT_VIDEO_NOMINAL_RANGE, MfGuids.MFNominalRange_0_255);
 
-        using var encoderParams = MediaFactory.MFCreateAttributes(1);
-        encoderParams.Set(MfGuids.CODECAPI_AVEncCommonRateControlMode, MfGuids.eAVEncCommonRateControlMode_UnconstrainedVBR);
-        try
-        {
-            writer.SetInputMediaType(stream, input, encoderParams);
-        }
-        catch (SharpGen.Runtime.SharpGenException)
-        {
-            // レート制御モードを受け付けないエンコーダでは既定のまま使う。
-            writer.SetInputMediaType(stream, input, null);
-        }
+        SetInputMediaType(writer, stream, input, RecordingKeyframes.GopSize(f.Fps));
         return stream;
     }
+
+    /// <summary>
+    /// エンコーダの設定（レート制御・キーフレーム間隔）を付けて入力の形式を決める。
+    /// 受け付けない設定があるエンコーダでも収録は止めず、外せる設定を外して試し直す（最後は設定なし＝エンコーダ任せ）。
+    /// </summary>
+    private static void SetInputMediaType(IMFSinkWriter writer, int stream, IMFMediaType input, uint gopSize)
+    {
+        var rateControl = (Key: MfGuids.CODECAPI_AVEncCommonRateControlMode, Value: MfGuids.eAVEncCommonRateControlMode_UnconstrainedVBR, Name: "レート制御");
+        var gop = (Key: MfGuids.CODECAPI_AVEncMPVGOPSize, Value: gopSize, Name: $"キーフレーム間隔 {gopSize}");
+        (Guid Key, uint Value, string Name)[][] attempts = [[rateControl, gop], [rateControl], [gop], []];
+
+        for (int i = 0; ; i++)
+        {
+            var settings = attempts[i];
+            string names = settings.Length == 0 ? "なし" : string.Join("・", settings.Select(s => s.Name));
+            try
+            {
+                if (settings.Length == 0)
+                {
+                    writer.SetInputMediaType(stream, input, null);
+                }
+                else
+                {
+                    using var encoderParams = MediaFactory.MFCreateAttributes((uint)settings.Length);
+                    foreach (var s in settings) encoderParams.Set(s.Key, s.Value);
+                    writer.SetInputMediaType(stream, input, encoderParams);
+                }
+                if (i > 0) Log.Info($"録画のエンコーダ設定：{names} で続けます。");
+                if (settings.Contains(gop)) LogIfGopIgnored(writer, stream, gopSize);
+                return;
+            }
+            catch (SharpGen.Runtime.SharpGenException ex) when (i < attempts.Length - 1)
+            {
+                Log.Info($"録画のエンコーダが設定（{names}）を受け付けませんでした（0x{ex.HResult:X8}）。");
+            }
+        }
+    }
+
+    /// <summary>
+    /// 知らない設定を例外にせず黙って無視するエンコーダがある（存在しない設定のキーを渡しても SetInputMediaType は成功した。実測）。
+    /// そのため、エンコーダから GOP の長さを読み戻し、指定どおりでなければログに残す。読み戻せないだけでは収録に影響しないので、失敗も記録だけにする。
+    /// </summary>
+    private static unsafe void LogIfGopIgnored(IMFSinkWriter writer, int stream, uint expected)
+    {
+        nint codecApi = 0;
+        try
+        {
+            codecApi = writer.GetServiceForStream(stream, Guid.Empty, IID_ICodecAPI);
+            Guid key = MfGuids.CODECAPI_AVEncMPVGOPSize;
+            Variant value = default;
+            // ICodecAPI::GetValue は IUnknown の 3 つの後の IsSupported・IsModifiable・GetParameterRange・GetParameterValues・GetDefaultValue に続く 9 番目。
+            var getValue = (delegate* unmanaged[Stdcall]<nint, Guid*, Variant*, int>)(*(nint**)codecApi)[8];
+            int hr = getValue(codecApi, &key, &value);
+            ulong? actual = value.Type switch
+            {
+                VtUI4 or VtI4 => value.Low32,
+                VtUI8 or VtI8 => value.Value,
+                _ => null,
+            };
+            VariantClear(&value);
+            if (hr < 0 || actual != expected)
+                Log.Info($"録画のエンコーダのキーフレーム間隔が指定（{expected}）と違います（読み戻し：hr=0x{hr:X8}, 値={actual?.ToString() ?? "なし"}）。エンコーダ任せで続けます。");
+        }
+        catch (SharpGen.Runtime.SharpGenException ex)
+        {
+            Log.Info($"録画のエンコーダのキーフレーム間隔を読み戻せませんでした（0x{ex.HResult:X8}）。");
+        }
+        finally
+        {
+            if (codecApi != 0) Marshal.Release(codecApi);
+        }
+    }
+
+    private static readonly Guid IID_ICodecAPI = new("901db4c7-31ce-41a2-85dc-8fa0bf41b8da");
+    private const ushort VtI4 = 3, VtUI4 = 19, VtI8 = 20, VtUI8 = 21;
+
+    /// <summary>VARIANT（数値の型だけ読む）。</summary>
+    [StructLayout(LayoutKind.Explicit, Size = 24)]
+    private struct Variant
+    {
+        [FieldOffset(0)] public ushort Type;
+        [FieldOffset(8)] public ulong Value;
+        [FieldOffset(8)] public uint Low32;
+    }
+
+    [DllImport("oleaut32.dll")]
+    private static extern unsafe int VariantClear(Variant* value);
 
     /// <summary>
     /// RGB → YUV の変換式をファイルに記録させる（記録しないと再生側の推測に任され、色がずれることがある）。
