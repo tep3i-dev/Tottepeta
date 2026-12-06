@@ -2,7 +2,7 @@
 
 [日本語](README.md) | **English**
 
-<img src="docs/images/icon.png" alt="" width="96">
+<img src="docs/images/icon.png" alt="" width="128">
 
 # Tottepeta
 
