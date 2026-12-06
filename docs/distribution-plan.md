@@ -61,7 +61,7 @@
 
 **判断（2026-12-06 決定）**：Store は**有料**にする。これにより 1 の H.264 のデコーダーを Media Foundation の SourceReader に替える作業に着手する（下の「検証」と「変更の規模の見積もり」を参照）。Store の値段そのものは未決。
 
-**実装（2026-12-06、feat/mf-decode）**：書き出しの映像は SourceReader でデコードし、rawvideo（NV12）を名前付きパイプで ffmpeg に渡す形にした。`build.sh` から `decoder=h264`、`parser=h264`、`demuxer=mov` を外した（音声は入力ごとの WAV なので mov demuxer は不要）。同梱の ffmpeg の作り直し（ffmpeg-deps の実行と `deps.json` の更新）は未了。経過と確認の結果は docs/work/mf-decode.md。
+**実装（2026-12-06、feat/mf-decode）**：書き出しの映像は SourceReader でデコードし、rawvideo（NV12）を名前付きパイプで ffmpeg に渡す形にした。`build.sh` から `decoder=h264`、`parser=h264`、`demuxer=mov` を外した（音声は入力ごとの WAV なので mov demuxer は不要）。同梱する ffmpeg は `ffmpeg-deps-8.1.3-r8`（ffmpeg-deps の実行 47628309003。h264 のデコーダー・パーサー、mov demuxer、aac がないことを確かめた）。これで 1 と 2 はどちらも対応済みで、次のアプリのリリースから反映される。r7 のリリースも LGPL のソース提供のため消さない。未確認：アプリの画面からの通し（録画 → プレビューの予想サイズ → 書き出し、落ちた録画の復元）と Windows 10。経過と確認の結果は docs/work/mf-decode.md。
 
 ## 検証（2026-12-06、Windows 11 26H2、手元の AMD GPU の PC）
 
