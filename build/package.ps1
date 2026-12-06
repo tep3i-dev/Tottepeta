@@ -21,7 +21,7 @@
   exe が 181MB → 243MB に膨らみ、初回起動が 1.9 秒 → 5.1 秒に悪化したため既定では使わない。
 
 .EXAMPLE
-  pwsh build/package.ps1 -Version 0.1.0 -FfmpegZip dist/ffmpeg-lgpl-win64.zip -FfmpegSourceUrl https://github.com/<owner>/Tottepeta/releases/tag/ffmpeg-deps-8.1.3-r5 -Installer
+  pwsh build/package.ps1 -Version 0.1.0 -FfmpegZip dist/ffmpeg-lgpl-win64.zip -FfmpegSourceUrl https://github.com/<owner>/Tottepeta/releases/tag/ffmpeg-deps-8.1.3-r7 -Installer
 #>
 param(
     [string]$Version = '0.1.0',
