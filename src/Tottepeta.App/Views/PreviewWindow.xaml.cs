@@ -398,7 +398,7 @@ public partial class PreviewWindow : Window
             e.Cancel = true;
             return;
         }
-        if (!_exported && MessageBox.Show(this, Strings.Preview_DiscardQuestion, "Tottepeta", MessageBoxButton.OKCancel, MessageBoxImage.Question) != MessageBoxResult.OK)
+        if (!_exported && !DiscardDialog.Ask(this))
         {
             e.Cancel = true;
             return;
