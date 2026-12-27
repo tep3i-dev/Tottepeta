@@ -1,5 +1,10 @@
 # Third-party notices
 
+> **English summary:** Tottepeta is distributed with the .NET Runtime / WPF, C#/WinRT, Vortice.Windows and SharpGen.Runtime (all MIT), and with FFmpeg (LGPL v2.1 or later, `ffmpeg\LICENSE.txt`), which includes nv-codec-headers, AMF and libvpl (MIT).
+> FFmpeg is a separate executable that Tottepeta runs as a child process; Tottepeta does not link to it. Its version and configure options are in `ffmpeg\README.txt`.
+> Its full source code is published as `ffmpeg-lgpl-sources.tar` on GitHub Releases; the URL is at the top and end of `ffmpeg\README.txt` and in the app's release notes.
+> If you point `TOTTEPETA_FFMPEG` to another ffmpeg, that build's own license terms apply.
+
 Tottepeta の配布物には以下のソフトウェアが含まれます。
 
 | コンポーネント | ライセンス | 入手元 |

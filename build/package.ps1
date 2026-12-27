@@ -66,6 +66,8 @@ if ((& $ffexe -hide_banner -version | Out-String) -match '--enable-(gpl|nonfree)
 # README.txt の「同じ GitHub Release」はビルドした ffmpeg-deps リリースを指す。アプリのリリースから辿れるよう URL を書き足す。
 $readme = Join-Path $ff 'README.txt'
 [IO.File]::AppendAllText($readme, "`r`nソースコード一式（ffmpeg-lgpl-sources.tar）の入手先: $FfmpegSourceUrl`r`n", [Text.UTF8Encoding]::new($false))
+$summary = "English summary: this FFmpeg is licensed under the LGPL v2.1 or later (LICENSE.txt). It is a separate executable that Tottepeta only runs as a child process.`r`nFull source code (ffmpeg-lgpl-sources.tar): $FfmpegSourceUrl`r`n`r`n"
+[IO.File]::WriteAllText($readme, $summary + [IO.File]::ReadAllText($readme), [Text.UTF8Encoding]::new($false))
 
 $zip = Join-Path $out "Tottepeta-$Version-portable.zip"
 if (Test-Path $zip) { Remove-Item $zip }
