@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.IO;
 using System.Threading.Tasks;
 using System.Windows;
@@ -30,7 +31,7 @@ public partial class App : Application
         base.OnStartup(e);
         // 最初の窓（下の知らせを含む）より前に表示言語を決める。
         var settings = AppServices.LoadSettings();
-        UiLanguage.Apply(settings.Language);
+        ApplyLanguage(settings.Language);
         Log.Info($"起動 {AppVersion.Display}（Windows {Environment.OSVersion.Version}）");
         _crashGuard = new CrashGuard(Path.Combine(localAppData, "Tottepeta"));
         _crashGuard.Begin();
@@ -50,6 +51,14 @@ public partial class App : Application
             ErrorDialog.Show(Strings.App_StartFailed);
             Shutdown(1);
         }
+    }
+
+    /// <summary>表示言語を切り替え、画面の書体もその言語に合わせる。</summary>
+    public void ApplyLanguage(string? setting)
+    {
+        UiLanguage.Apply(setting);
+        bool japanese = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == UiLanguage.Japanese;
+        Resources["UiFont"] = Resources[japanese ? "UiFontJapanese" : "UiFontEnglish"];
     }
 
     /// <summary>録画バーと赤枠を映像に映り込ませない仕組み（WDA_EXCLUDEFROMCAPTURE）は Windows 10 2004 から。それより前は知らせて続ける。</summary>
