@@ -58,7 +58,16 @@ Windows 10 バージョン 2004 以降へ更新してください。</value>
     <value>保存されていない録画が残っています（{0} 開始・{1}）。{2}
 
 プレビューを開いて保存しますか？
-「いいえ」でこの録画を削除します。</value>
+「録画を削除」でこの録画を削除します。</value>
+  </data>
+  <data name="Recovery_OpenPreview" xml:space="preserve">
+    <value>プレビューを開く</value>
+  </data>
+  <data name="Recovery_Delete" xml:space="preserve">
+    <value>録画を削除</value>
+  </data>
+  <data name="Recovery_Later" xml:space="preserve">
+    <value>あとで決める</value>
   </data>
   <data name="App_RecoveryTitle" xml:space="preserve">
     <value>Tottepeta - 録画の復元</value>

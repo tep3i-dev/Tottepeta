@@ -58,7 +58,16 @@ The app closed while recording, so the last few seconds may be missing. The mous
     <value>There is an unsaved recording (started {0}, length {1}).{2}
 
 Open the preview and save it?
-Choose "No" to delete this recording.</value>
+Choose "Delete recording" to delete this recording.</value>
+  </data>
+  <data name="Recovery_OpenPreview" xml:space="preserve">
+    <value>Open preview</value>
+  </data>
+  <data name="Recovery_Delete" xml:space="preserve">
+    <value>Delete recording</value>
+  </data>
+  <data name="Recovery_Later" xml:space="preserve">
+    <value>Decide later</value>
   </data>
   <data name="App_RecoveryTitle" xml:space="preserve">
     <value>Tottepeta - Recover recording</value>

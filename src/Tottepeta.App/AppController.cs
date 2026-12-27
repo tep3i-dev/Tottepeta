@@ -219,18 +219,17 @@ public sealed class AppController
 
             string when = manifest.StartedUtc.ToLocalTime().ToString(Strings.App_RecoveryDateFormat, CultureInfo.CurrentUICulture);
             string partial = manifest.Completed ? "" : Strings.App_RecoveryPartial;
-            var answer = MessageBox.Show(_launcher!,
-                Strings.Format(Strings.App_RecoveryQuestion, when, FormatLength(length), partial),
-                Strings.App_RecoveryTitle, MessageBoxButton.YesNoCancel, MessageBoxImage.Question);
+            var answer = RecoveryDialog.Ask(_launcher!,
+                Strings.Format(Strings.App_RecoveryQuestion, when, FormatLength(length), partial));
 
             var result = manifest.ToResult(video, length);
-            if (answer == MessageBoxResult.Yes)
+            if (answer == RecoveryChoice.OpenPreview)
             {
                 Log.Info($"録画を復元：{FormatLength(length)}");
                 _launcher!.Hide();
                 ShowPreview(result);
             }
-            else if (answer == MessageBoxResult.No)
+            else if (answer == RecoveryChoice.Delete)
             {
                 Log.Info("残っていた録画を削除");
                 _services.TempStore.Delete(result);

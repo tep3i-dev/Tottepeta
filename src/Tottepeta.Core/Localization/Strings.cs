@@ -35,6 +35,9 @@ public static class Strings
     public static string App_RecoveryQuestion => Get();
     public static string App_RecoveryTitle => Get();
     public static string App_RecoveryFailed => Get();
+    public static string Recovery_OpenPreview => Get();
+    public static string Recovery_Delete => Get();
+    public static string Recovery_Later => Get();
     public static string App_LogFolderFailed => Get();
 
     // ---- ホーム ----
