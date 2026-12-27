@@ -12,7 +12,7 @@
 
 ---
 
-## 1. プロジェクト構成（提案）
+## 1. プロジェクト構成
 
 原則「キャプチャ処理とエンコード処理はインターフェースで分離する」を成立させるため、
 Windows依存コードとドメインロジックをプロジェクトレベルで分離する。
@@ -24,9 +24,10 @@ Tottepeta.sln
 │   ├── Tottepeta.Core/         # プラットフォーム非依存のドメインロジック
 │   └── Tottepeta.Windows/      # WGC / Media Foundation / P/Invoke 実装
 ├── tests/
-│   └── Tottepeta.Core.Tests/   # ビットレート逆算・トリム計算など純粋ロジックのテスト
-├── tools/
-│   └── ffmpeg/                 # 同梱ffmpeg (LGPL shared build) + LICENSE
+│   └── Tottepeta.Core.Tests/   # 書き出しの計画・ffmpeg の引数など純粋ロジックのテスト
+├── spikes/                     # 技術検証用のコンソール
+├── build/                      # 配布物の作成（package.ps1、installer/、同梱する ffmpeg のビルド ffmpeg/）
+├── tools/                      # 開発時の検証用の ffmpeg の取得（fetch-ffmpeg.ps1。配布物には使わない）
 └── docs/
 ```
 
@@ -44,22 +45,26 @@ Tottepeta.sln
 | `IScreenCapturer` | ウィンドウ/範囲/全画面のキャプチャ開始・停止・一時停止 | Tottepeta.Windows (WGC) |
 | `IRecordingEncoder` | Stage1: 等倍・fps24でのリアルタイムH.264収録 | Tottepeta.Windows (Media Foundation SinkWriter) |
 | `IExportTranscoder` | Stage2: トリム確定後のffmpeg本エンコード | Tottepeta.Windows (ffmpeg プロセス起動ラッパー) |
-| `IBitrateCalculator` | プリセット→目標ビットレート逆算（純粋関数） | Tottepeta.Core |
-| `ICursorOverlayRenderer` | カーソル位置・クリック状態をフレームに合成 | Tottepeta.Windows |
+| `IExportAnalyzer` | 予想サイズを出すための録画の解析 | Tottepeta.Windows（`FfmpegExportTranscoder`） |
+| `IExportPlanner` | プリセット→画質・ビットレート・予想サイズの計画（純粋関数） | Tottepeta.Core |
+| `IAudioCapturer` | マイク・PC の音の録音 | Tottepeta.Windows |
+| `ICursorStateSource` | カーソルの位置・形状・クリックの取得（合成用の描画は Core の `CursorOverlayRenderer`） | Tottepeta.Windows |
 | `IClipboardFileWriter` | `CF_HDROP` でのファイルコピー | Tottepeta.Windows |
-| `IHardwareEncoderProbe` | HWエンコーダ利用可否の判定とlibx264フォールバック | Tottepeta.Windows |
+| `IHardwareEncoderProbe` | HWエンコーダ利用可否の判定 | Tottepeta.Windows |
 
 `Tottepeta.Core` に置くデータ契約（値オブジェクト）:
 
 - `CaptureTarget`（Window / Region / Monitor の判別共用体相当）
-- `RecordingSession`（一時ファイルパス、開始時刻、状態）
+- `RecordingResult`（録画の結果）
 - `TrimRange`（開始/終了タイムスタンプ）
 - `ExportPreset`（メール用 / 標準 / 高画質、上限バイト数）
-- `ExportPlan`（`IBitrateCalculator` の出力：video_bitrate, fps, audio_bitrate, 見積もりサイズ）
+- `ExportPlan`（`IExportPlanner` の出力）
 
 ---
 
 ## 3. パイプライン詳細化
+
+> 着手時の案。書き出しの方針は §5.2-11 で見直し、`IBitrateCalculator` は `IExportPlanner` に置き換えた。今の方針は §5.2-11 以降を参照。
 
 ```
 [CaptureTarget選択]
@@ -301,6 +306,14 @@ M6-3 で 2 行目にチェックボックスとリンクを足したらごちゃ
    - **知らせ方を変更**：「libx264 が無いので画質が下がる」の帯は出さない（同梱版では常に出てしまうため）。書き出せないときの案内は「入れ直すか `TOTTEPETA_FFMPEG` で指定」に変えた
    - **ソースの提供**：`ffmpeg-lgpl-sources.tar` はアプリのリリースに写さず、`build/ffmpeg/deps.json` が指す `ffmpeg-deps-*` リリースに置いたままにする。その URL をリリースノートと同梱の `ffmpeg\README.txt` の末尾に書く（`package.ps1 -FfmpegSourceUrl`）。**アプリのリリースが参照している `ffmpeg-deps-*` リリースは消さない**（LGPL のソース提供が切れる）
    - **ffmpeg-deps**：LGPL 版だけをビルドする。`build.sh gpl` は残すが使わない。既存の `ffmpeg-deps-8.1.3-r5` には GPL 版も入っているが、release は `ffmpeg-lgpl-*` だけを取り込む
+14. **ffmpeg 自身の H.264 デコーダと AAC エンコーダを同梱しない（2026-12-06 決定）**：特許のあるコーデックの処理は、エンコードもデコードも Windows と GPU のメーカーの実装に任せる。v0.2.5 から反映（同梱は `ffmpeg-deps-8.1.3-r8`）
+   - **AAC**：Windows の `aac_mf` を使う。アプリが使う全設定（モノラル 64 / 96kbps、ステレオ 96 / 128 / 160kbps）が Windows 11 で通ることを確認した。Windows 10 は未確認
+   - **H.264 のデコード**：録画を Media Foundation の SourceReader で読み（`MfVideoReader`）、NV12 の rawvideo を名前付きパイプで ffmpeg に渡す（`RawVideoFeed`）。可変フレームレートは `ConstantFrameRateSchedule` で 24fps の一定間隔に並べ直す
+   - **旧方式との比較**：カーソルなしの書き出しは映像がビット単位で一致し、速さもほぼ変わらない。カーソルありは一致しないが、旧方式で BT.601 に変換し直されていたカーソルの色が正しくなった
+   - **落ちた録画**：終了処理されなかった断片化 MP4 も、書けた断片まで読める
+15. **収録のキーフレーム間隔は 2 秒（2026-12-06 決定）**：AMD のエンコーダは先頭にしかキーフレームを置かず、後ろの方をトリムすると先頭からデコードしていたため（`RecordingKeyframes`）
+   - 3440×1440・80 秒の録画で、末尾 5 秒の書き出しが約 9.2 秒 → 約 1.7 秒になった
+   - エンコーダが設定を受け付けない・無視したときは、ログに残して録画を続ける。NVIDIA / Intel の GPU では未確認
 
 
 ### 5.3 `dev` ブランチの M0 記録との統合（2026-09-24）
