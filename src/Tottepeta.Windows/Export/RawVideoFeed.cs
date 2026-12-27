@@ -1,6 +1,7 @@
 using System.IO.Pipes;
 using Tottepeta.Core.Capture;
 using Tottepeta.Core.Export;
+using Tottepeta.Core.Localization;
 
 namespace Tottepeta.Windows.Export;
 
@@ -57,7 +58,7 @@ internal sealed class RawVideoFeed
     {
         using var reader = MfVideoReader.Open(_sourcePath);
         if (reader.Size != _sourceSize)
-            throw new InvalidDataException($"録画の映像の大きさ（{reader.Size}）が記録（{_sourceSize}）と違います。");
+            throw new InvalidDataException(Strings.Format(Strings.Export_SizeMismatch, reader.Size, _sourceSize));
         if (_range.Start > TimeSpan.Zero) reader.Seek(_range.Start);
 
         var schedule = new ConstantFrameRateSchedule(_range, FfmpegArguments.SourceFps);
@@ -77,7 +78,7 @@ internal sealed class RawVideoFeed
                 }
                 held = next;
             }
-            if (held is null) throw new InvalidDataException("録画から映像を読み出せませんでした。");
+            if (held is null) throw new InvalidDataException(Strings.Export_NoFrames);
             // 録画の終わりまで来た（範囲の終わりが録画の長さちょうど）。残りのコマは最後のフレームで埋める。
             if (!schedule.IsComplete) held.WriteTo(output, schedule.Finish(), scratch);
         }

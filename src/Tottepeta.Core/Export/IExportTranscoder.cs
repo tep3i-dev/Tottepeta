@@ -35,6 +35,9 @@ public sealed class ExportFailedException(string message, string? diagnostics = 
     /// <summary>ffmpeg の引数と標準エラー末尾など、調査用の情報。ログに残す。</summary>
     public string? Diagnostics { get; } = diagnostics;
 
+    /// <summary>上限に収まらなかった（録画が長すぎる）。<see cref="Exception.Message"/> をそのまま画面に出す。</summary>
+    public bool IsTooLong { get; init; }
+
     /// <summary>画面に添える、原因の 1 行（ffmpeg が最後に出したエラーらしい行）。無ければ null。</summary>
     public string? Reason { get; init; }
 

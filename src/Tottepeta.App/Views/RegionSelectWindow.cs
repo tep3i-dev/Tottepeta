@@ -5,6 +5,7 @@ using System.Windows.Media;
 using System.Windows.Shapes;
 using Tottepeta.App.Services;
 using Tottepeta.Core.Capture;
+using Tottepeta.Core.Localization;
 using Tottepeta.Windows.Shell;
 
 namespace Tottepeta.App.Views;
@@ -36,7 +37,7 @@ public sealed class RegionSelectWindow : Window
         _monitor = monitor;
         _complete = complete;
 
-        Title = "録画する範囲を選択";
+        Title = Strings.Picker_RegionTitle;
         WindowStyle = WindowStyle.None;
         AllowsTransparency = true;
         // 完全透明だとクリックが下のウィンドウへ抜けるため、ほぼ透明の背景を敷く。
@@ -74,7 +75,7 @@ public sealed class RegionSelectWindow : Window
                 Orientation = Orientation.Horizontal,
                 Children =
                 {
-                    new TextBlock { Text = "ドラッグで録画する範囲を選択　・　Esc でキャンセル", Foreground = Brushes.White, FontSize = 15, VerticalAlignment = VerticalAlignment.Center },
+                    new TextBlock { Text = Strings.Picker_RegionHint, Foreground = Brushes.White, FontSize = 15, VerticalAlignment = VerticalAlignment.Center },
                     toggle,
                 },
             },

@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.IO;
 using Tottepeta.Core.Diagnostics;
+using Tottepeta.Core.Localization;
 
 namespace Tottepeta.App.Services;
 
@@ -24,7 +25,7 @@ public static class LogFolder
         }
         catch (Exception ex)
         {
-            AppController.ShowError("ログのフォルダを開けませんでした。\n" + path, ex);
+            AppController.ShowError(Strings.Format(Strings.App_LogFolderFailed, path), ex);
         }
     }
 }

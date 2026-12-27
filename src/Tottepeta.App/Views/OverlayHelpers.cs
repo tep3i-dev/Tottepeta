@@ -7,6 +7,7 @@ using System.Windows.Interop;
 using System.Windows.Media;
 using Tottepeta.App.Services;
 using Tottepeta.Core.Capture;
+using Tottepeta.Core.Localization;
 using Tottepeta.Windows.Shell;
 
 namespace Tottepeta.App.Views;
@@ -43,21 +44,19 @@ internal static class OverlayHelpers
             physical.Height / dpi.DpiScaleY);
     }
 
-    public const string CursorToggleLabel = "マウスカーソルを含める";
-
     /// <summary>「マウスカーソルを含める」のスイッチ。どの画面のスイッチも同じ設定値に結び付くので、切り替えると全画面に反映される。</summary>
     public static CheckBox CreateCursorToggle(UserSettings settings, bool onDark)
     {
         var box = new CheckBox
         {
-            Content = CursorToggleLabel,
+            Content = Strings.Common_IncludeCursor,
             FontSize = 14,
             Cursor = System.Windows.Input.Cursors.Hand,
             VerticalContentAlignment = VerticalAlignment.Center,
             Foreground = onDark ? Brushes.White : (Brush)Application.Current.FindResource("Ink"),
-            ToolTip = "マウスカーソルとクリックの強調表示を動画に入れます。保存前にも変更できます",
+            ToolTip = Strings.Picker_CursorTip,
         };
-        AutomationProperties.SetName(box, CursorToggleLabel);
+        AutomationProperties.SetName(box, Strings.Common_IncludeCursor);
         box.SetBinding(ToggleButton.IsCheckedProperty, new Binding(nameof(UserSettings.IncludeCursor)) { Source = settings, Mode = BindingMode.TwoWay });
         return box;
     }

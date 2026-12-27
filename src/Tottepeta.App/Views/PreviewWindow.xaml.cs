@@ -11,6 +11,7 @@ using Tottepeta.App.Services;
 using Tottepeta.Core.Cursor;
 using Tottepeta.Core.Diagnostics;
 using Tottepeta.Core.Export;
+using Tottepeta.Core.Localization;
 using Tottepeta.Core.Recording;
 
 namespace Tottepeta.App.Views;
@@ -307,11 +308,11 @@ public partial class PreviewWindow : Window
 
         var dialog = new SaveFileDialog
         {
-            Title = "保存先を選択",
-            Filter = "MP4 動画 (*.mp4)|*.mp4",
+            Title = Strings.Preview_SaveDialogTitle,
+            Filter = Strings.Preview_SaveFilter,
             DefaultExt = ".mp4",
             AddExtension = true,
-            FileName = $"録画 {DateTime.Now:yyyy-MM-dd HHmm}",
+            FileName = Strings.Format(Strings.Preview_DefaultFileName, DateTime.Now),
             InitialDirectory = Directory.Exists(_services.Settings.LastSaveFolder)
                 ? _services.Settings.LastSaveFolder
                 : Environment.GetFolderPath(Environment.SpecialFolder.MyVideos),
@@ -327,7 +328,7 @@ public partial class PreviewWindow : Window
             var transcoder = await _services.CreateTranscoderAsync();
             if (transcoder is null)
             {
-                AppController.ShowError(FfmpegNotice.For(await _services.Ffmpeg) ?? "書き出しに必要な ffmpeg が見つかりません。");
+                AppController.ShowError(FfmpegNotice.For(await _services.Ffmpeg) ?? Strings.Preview_FfmpegMissing);
                 return;
             }
 
@@ -335,14 +336,14 @@ public partial class PreviewWindow : Window
             _analysisDelay.Stop();
             _analysisCts?.Cancel();
             _exportCts = new CancellationTokenSource();
-            ExportTitle.Text = $"「{_vm.Selected.Name}」で書き出し中…";
+            ExportTitle.Text = Strings.Format(Strings.Preview_ExportingAs, _vm.Selected.Name);
             ExportProgress.Value = 0;
             ExportPercent.Text = "0%";
             ExportingPanel.Visibility = Visibility.Visible;
             var progress = new Progress<double>(p =>
             {
                 // 画質基準で上限を超え、2パスで作り直し始めると進捗が戻る。
-                if (p + 0.2 < ExportProgress.Value) ExportTitle.Text = "容量の上限に収まるよう調整しています…";
+                if (p + 0.2 < ExportProgress.Value) ExportTitle.Text = Strings.Preview_Refitting;
                 ExportProgress.Value = p;
                 ExportPercent.Text = $"{(int)(p * 100)}%";
             });
@@ -364,7 +365,7 @@ public partial class PreviewWindow : Window
             Log.Info("書き出しを中断");
             ExportingPanel.Visibility = Visibility.Collapsed;
         }
-        catch (ExportFailedException ex) when (ex.Message == ExportPlanner.TooLongMessage)
+        catch (ExportFailedException ex) when (ex.IsTooLong)
         {
             // 画質基準でも2パスでも上限に収まらなかった。
             ExportingPanel.Visibility = Visibility.Collapsed;
@@ -375,8 +376,8 @@ public partial class PreviewWindow : Window
             ExportingPanel.Visibility = Visibility.Collapsed;
             var failed = ex as ExportFailedException;
             if (failed?.Diagnostics is { } diagnostics) Log.Error("ffmpeg の出力" + Environment.NewLine + diagnostics);
-            string message = "書き出しに失敗しました。保存先に書き込めるか、空き容量があるかを確かめてください。うまくいかないときは、ログを報告に添えてください。";
-            if (failed?.Reason is { } reason) message += $"\n\nffmpeg のエラー：{reason}";
+            string message = Strings.Preview_ExportFailed;
+            if (failed?.Reason is { } reason) message += "\n\n" + Strings.Format(Strings.Preview_FfmpegError, reason);
             AppController.ShowError(message, ex);
         }
         finally
@@ -397,7 +398,7 @@ public partial class PreviewWindow : Window
             e.Cancel = true;
             return;
         }
-        if (!_exported && MessageBox.Show(this, "録画を保存せずに閉じますか？", "Tottepeta", MessageBoxButton.OKCancel, MessageBoxImage.Question) != MessageBoxResult.OK)
+        if (!_exported && MessageBox.Show(this, Strings.Preview_DiscardQuestion, "Tottepeta", MessageBoxButton.OKCancel, MessageBoxImage.Question) != MessageBoxResult.OK)
         {
             e.Cancel = true;
             return;

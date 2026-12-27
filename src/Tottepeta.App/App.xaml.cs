@@ -47,7 +47,7 @@ public partial class App : Application
         {
             // 窓が 1 つも出ないまま残らないよう、知らせて終わる。
             Log.Error("起動に失敗", ex);
-            ErrorDialog.Show("Tottepeta を起動できませんでした。\nうまくいかないときは、ログを報告に添えてください。");
+            ErrorDialog.Show(Strings.App_StartFailed);
             Shutdown(1);
         }
     }
@@ -57,7 +57,7 @@ public partial class App : Application
     {
         if (Environment.OSVersion.Version.Build >= MinimumWindowsBuild) return;
         MessageBox.Show(
-            "この Windows では、録画中の操作バーと録画範囲の赤枠が映像に映り込みます。\nWindows 10 バージョン 2004 以降へ更新してください。",
+            Strings.App_OldWindows,
             "Tottepeta", MessageBoxButton.OK, MessageBoxImage.Warning);
     }
 
@@ -71,7 +71,7 @@ public partial class App : Application
     {
         Log.Error("画面の処理で未処理の例外", e.Exception);
         e.Handled = true;
-        ErrorDialog.Show("予期しないエラーが起きました。\n操作をやり直してください。続くときは、ログを報告に添えてください。");
+        ErrorDialog.Show(Strings.App_Unexpected);
     }
 
     protected override void OnExit(ExitEventArgs e)

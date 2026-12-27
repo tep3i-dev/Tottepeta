@@ -1,4 +1,5 @@
 using Tottepeta.Core.Capture;
+using Tottepeta.Core.Localization;
 using Tottepeta.Windows.Encoding;
 using Vortice.MediaFoundation;
 
@@ -50,7 +51,7 @@ public sealed class MfVideoReader : IDisposable
             using var current = reader.GetCurrentMediaType(SourceReaderIndex.FirstVideoStream);
             var size = UnpackSize(current.GetUInt64(MfGuids.MF_MT_FRAME_SIZE));
             if (size.IsEmpty || size.Width % 2 != 0 || size.Height % 2 != 0)
-                throw new InvalidDataException($"録画の映像の大きさを扱えません（{size}）。");
+                throw new InvalidDataException(Strings.Format(Strings.Export_UnsupportedSize, size));
             return new MfVideoReader(reader, size);
         }
         catch
@@ -75,7 +76,7 @@ public sealed class MfVideoReader : IDisposable
             if ((flags & SourceReaderFlag.Error) != 0)
             {
                 sample?.Dispose();
-                throw new InvalidDataException("録画の映像を読めませんでした。");
+                throw new InvalidDataException(Strings.Export_CannotRead);
             }
             // 最初のフレームで、余白を含む大きさの出力に切り替わる。
             if ((flags & SourceReaderFlag.CurrentMediaTypeChanged) != 0) UpdateLayout();
@@ -89,7 +90,7 @@ public sealed class MfVideoReader : IDisposable
         using var current = _reader.GetCurrentMediaType(SourceReaderIndex.FirstVideoStream);
         var coded = UnpackSize(current.GetUInt64(MfGuids.MF_MT_FRAME_SIZE));
         if (coded.Width < Size.Width || coded.Height < Size.Height)
-            throw new InvalidDataException($"録画の映像の大きさが途中で変わりました（{Size} → {coded}）。");
+            throw new InvalidDataException(Strings.Format(Strings.Export_SizeChanged, Size, coded));
         _planeHeight = coded.Height;
     }
 
@@ -111,7 +112,7 @@ public sealed class MfVideoReader : IDisposable
         {
             int w = Size.Width, h = Size.Height;
             if (pitch < w || (long)pitch * _planeHeight * 3 / 2 > length)
-                throw new InvalidDataException($"デコードした映像の並びを読めません（ピッチ {pitch}、{length} バイト）。");
+                throw new InvalidDataException(Strings.Format(Strings.Export_UnknownLayout, pitch, length));
 
             var y = new ReadOnlySpan<byte>((void*)scan0, pitch * h);
             var uv = new ReadOnlySpan<byte>((void*)(scan0 + pitch * _planeHeight), pitch * h / 2);
