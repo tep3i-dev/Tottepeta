@@ -9,8 +9,9 @@ namespace Tottepeta.Windows.Audio;
 
 /// <summary>
 /// PC の音（スピーカーに出ている音）の収録。WASAPI ループバックで PCM 16bit / 48kHz / ステレオに変換させる。
-/// プロセスを指定すると、そのアプリ（子プロセスを含む）の音だけを録る（Windows 10 20348 以降）。
-/// 使えない環境では PC 全体の音に切り替える。
+/// どちらもプロセス単位のループバック（Windows 10 20348 以降）で、プロセスを指定するとそのアプリ（子プロセスを含む）の音だけ、
+/// 指定しなければ Tottepeta 以外のすべての音を録る。既定の出力デバイスのループバックは音量・ミュートの後の音を返し、
+/// スピーカーをミュートした PC では無音になるため、プロセス単位が使えない環境でだけ使う。
 /// 何も鳴っていない間はデータが来ないことがある（<see cref="RecordingPipeline"/> が無音で埋める）。
 /// </summary>
 public sealed class WasapiLoopbackCapturer : IAudioCapturer
@@ -116,18 +117,17 @@ public sealed class WasapiLoopbackCapturer : IAudioCapturer
 
     private IAudioClient OpenClient(out bool processLoopback)
     {
-        if (_processId is { } pid)
+        try
         {
-            try
-            {
-                processLoopback = true;
-                return ActivateProcessLoopback(pid);
-            }
-            catch (Exception ex)
-            {
-                // 古い Windows ではプロセス単位のループバックが無い。
-                Log.Info($"プロセス単位のループバックが使えないため、既定の出力デバイスから取り込みます：{ex.Message}");
-            }
+            processLoopback = true;
+            return _processId is { } pid
+                ? ActivateProcessLoopback(pid, PROCESS_LOOPBACK_MODE_INCLUDE_TARGET_PROCESS_TREE)
+                : ActivateProcessLoopback((uint)Environment.ProcessId, PROCESS_LOOPBACK_MODE_EXCLUDE_TARGET_PROCESS_TREE);
+        }
+        catch (Exception ex)
+        {
+            // 古い Windows ではプロセス単位のループバックが無い。
+            Log.Info($"プロセス単位のループバックが使えないため、既定の出力デバイスから取り込みます：{ex.Message}");
         }
         processLoopback = false;
         return ActivateDefaultRenderDevice();
@@ -155,13 +155,13 @@ public sealed class WasapiLoopbackCapturer : IAudioCapturer
         }
     }
 
-    private static IAudioClient ActivateProcessLoopback(uint processId)
+    private static IAudioClient ActivateProcessLoopback(uint processId, int mode)
     {
         var parameters = new AUDIOCLIENT_ACTIVATION_PARAMS
         {
             ActivationType = AUDIOCLIENT_ACTIVATION_TYPE_PROCESS_LOOPBACK,
             TargetProcessId = processId,
-            ProcessLoopbackMode = PROCESS_LOOPBACK_MODE_INCLUDE_TARGET_PROCESS_TREE,
+            ProcessLoopbackMode = mode,
         };
         nint paramsPtr = Marshal.AllocHGlobal(Marshal.SizeOf<AUDIOCLIENT_ACTIVATION_PARAMS>());
         nint variantPtr = Marshal.AllocHGlobal(Marshal.SizeOf<PROPVARIANT_BLOB>());
