@@ -20,10 +20,10 @@ namespace Tottepeta.App;
 public sealed class AppController
 {
     private readonly AppServices _services;
-    private readonly Application _app;
+    private readonly App _app;
     private LauncherWindow? _launcher;
 
-    public AppController(AppServices services, Application app)
+    public AppController(AppServices services, App app)
     {
         _services = services;
         _app = app;
@@ -54,7 +54,7 @@ public sealed class AppController
     {
         _services.Settings.Language = language;
         _services.Settings.Save();
-        UiLanguage.Apply(language);
+        _app.ApplyLanguage(language);
 
         var old = _launcher!;
         _launcher = CreateLauncher();

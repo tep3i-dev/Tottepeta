@@ -3,6 +3,10 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              ShutdownMode="OnExplicitShutdown">
     <Application.Resources>
+        <!-- 画面の書体は表示言語で変える（App.ApplyLanguage が UiFont を差し替える）。
+             日本語の書体は \ を ¥ の形で描くので、英語表示では Segoe UI を先にし、日本語のファイル名などだけ日本語の書体で補う。 -->
+        <FontFamily x:Key="UiFontJapanese">Yu Gothic UI, Meiryo UI, Segoe UI</FontFamily>
+        <FontFamily x:Key="UiFontEnglish">Segoe UI, Yu Gothic UI, Meiryo UI</FontFamily>
         <FontFamily x:Key="UiFont">Yu Gothic UI, Meiryo UI, Segoe UI</FontFamily>
         <FontFamily x:Key="IconFont">Segoe Fluent Icons, Segoe MDL2 Assets</FontFamily>
 
@@ -18,11 +22,16 @@
         <SolidColorBrush x:Key="Warning" Color="#FFB54708" />
 
         <Style TargetType="Window" x:Key="AppWindow">
-            <Setter Property="FontFamily" Value="{StaticResource UiFont}" />
+            <Setter Property="FontFamily" Value="{DynamicResource UiFont}" />
             <Setter Property="Background" Value="{StaticResource Surface}" />
             <Setter Property="Foreground" Value="{StaticResource Ink}" />
             <Setter Property="UseLayoutRounding" Value="True" />
             <Setter Property="TextOptions.TextFormattingMode" Value="Display" />
+        </Style>
+
+        <!-- 保存先などのヒントも画面と同じ書体で出す（既定は Windows の書体で、日本語版では \ が ¥ に見える）。 -->
+        <Style TargetType="ToolTip">
+            <Setter Property="FontFamily" Value="{DynamicResource UiFont}" />
         </Style>
 
         <!-- ランチャーの大きな選択ボタン -->
