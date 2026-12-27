@@ -99,7 +99,7 @@ public class ExportPlannerTests
         var result = _planner.Plan(ExportPreset.Mail, TimeSpan.FromHours(1), 2, FullHd, 200_000_000);
 
         Assert.False(result.Fits);
-        Assert.Equal("録画が長すぎます。トリムするか高画質で保存してください", result.ErrorMessage);
+        Assert.Equal(ExportPlanner.TooLongMessage, result.ErrorMessage);
     }
 
     [Fact]

@@ -24,7 +24,7 @@ Just pick one of three presets, and you get the right balance without worrying a
 </div>
 
 > [!NOTE]
-> The app's interface is currently in Japanese only. The screenshots below show the Japanese UI, with the English meaning of each button.
+> The app is available in English and Japanese. By default it follows your Windows display language (Japanese if Windows is in Japanese, English otherwise), and you can switch it under ⚙ → 言語 / Language. In English, the default file name starts with "Recording". The screenshots below show the Japanese UI.
 
 ---
 
@@ -42,7 +42,7 @@ Just pick one of three presets, and you get the right balance without worrying a
 
 ### 1. Record
 
-Choose how to record (ウィンドウ = Window, 範囲 = Region, 全画面 = Full screen). Drag to select a region.
+Choose how to record: **Window**, **Region**, or **Full screen**. Drag to select a region.
 
 <img src="docs/images/launcher.png" alt="The launcher with large Window, Region and Full screen buttons, plus Mic, System audio and Cursor toggles" width="640">
 
@@ -52,13 +52,13 @@ While recording, a small bar and a red frame appear. **Neither of them shows up 
 
 ### 2. Trim and choose
 
-Trim the start and end, then pick a recording recipe: メール用 (Mail), 標準 (Standard), or 高画質 (High quality). Each option shows its estimated size.
+Trim the start and end, then pick a recording recipe: **Mail**, **Standard**, or **High quality**. Each option shows its estimated size.
 
 <img src="docs/images/preview.png" alt="The save screen: video preview, trim timeline, and the Mail / Standard / High quality options with estimated sizes" width="720">
 
 ### 3. Send
 
-Click コピー (Copy) and paste it into your email or chat. That's it.
+Click **Copy** and paste it into your email or chat. That's it.
 
 <img src="docs/images/completion.png" alt="The saved screen showing the file name and size, with Copy and Open folder buttons" width="560">
 
@@ -70,7 +70,7 @@ https://github.com/user-attachments/assets/73db9b63-cce6-45c8-ae64-ff4b44d6a55f
 
 ### Record your mic and PC audio
 
-Turn on マイク (Mic) and PCの音 (PC audio) on the launcher's bottom row (they turn blue) to record sound along with the video. The mic is your Windows default microphone. PC audio is just that app's sound when you record a window, or the whole PC's sound for a region or full screen. With both on, they are mixed into a single audio track. If your PC has no microphone, the Mic button doesn't appear.
+Turn on **Mic** and **PC audio** on the launcher's bottom row (they turn blue) to record sound along with the video. The mic is your Windows default microphone. PC audio is just that app's sound when you record a window, or the whole PC's sound for a region or full screen. With both on, they are mixed into a single audio track. If your PC has no microphone, the Mic button doesn't appear.
 
 <img src="docs/images/launcher-toggles.png" alt="The launcher with Mic, PC audio and Cursor all turned on (blue) on the bottom row" width="640">
 
@@ -80,7 +80,7 @@ While recording, a level meter for each input appears next to the stop button on
 
 ### Show the cursor and clicks
 
-With カーソル (Cursor) on, the cursor in the video gets a translucent circle around it, and a ring spreads out where you click, showing what was pressed. The cursor isn't burned into the recording; it's added when you save. This means that even after recording, you can change whether it's included with マウスカーソルを含める (Include mouse cursor) on the save screen.
+With **Cursor** on, the cursor in the video gets a translucent circle around it, and a ring spreads out where you click, showing what was pressed. The cursor isn't burned into the recording; it's added when you save. This means that even after recording, you can change whether it's included with **Include mouse cursor** on the save screen.
 
 <img src="docs/images/cursor.gif" alt="A clip from the video saved above: a yellow circle around the cursor, and a red ring spreading out the moment the cube is clicked" width="600">
 
@@ -92,11 +92,11 @@ Click the pin at the bottom right of the launcher (it turns blue) to keep the la
 
 ### Start recording when you're ready
 
-By default, recording starts as soon as you select the region. To get set up first, open ⚙ on the launcher and, under 録画の開始 (Start recording), choose 録画バーのボタンで (start with the recording bar button, or Ctrl+Shift+Alt+S).
+By default, recording starts as soon as you select the region. To get set up first, open ⚙ on the launcher and, under **Start recording**, choose **Bar button (Ctrl+Shift+Alt+S)**.
 
 <img src="docs/images/menu.png" alt="The launcher's ⚙ menu: under Start recording, choose between starting right after selecting the region and starting with the recording bar button (Ctrl+Shift+Alt+S)" width="640">
 
-Then, after you select the region, the recording bar shows 待機中 (Standing by). Press 録画開始 (Start recording) or `Ctrl+Shift+Alt+S` to begin; the same key stops it. Press × to cancel the recording without saving.
+Then, after you select the region, the recording bar shows **Standing by**. Press **Start recording** or `Ctrl+Shift+Alt+S` to begin; the same key stops it. Press × to cancel the recording without saving.
 
 <img src="docs/images/standby.png" alt="The recording bar standing by, with Start recording (Ctrl+Shift+Alt+S) and × buttons above the region" width="720">
 
@@ -108,7 +108,7 @@ On the save screen, drag the handles at either end of the timeline to cut unwant
 
 ### Crop to just the area you want
 
-To send only part of the picture, check 映像を切り抜く (Crop video). A frame appears over the video: drag its corners or edges to resize it, and drag inside it to move it. Dragging outside the frame draws a new one. Everything outside the frame is dimmed, and the estimated sizes are recalculated for the cropped video.
+To send only part of the picture, check **Crop video**. A frame appears over the video: drag its corners or edges to resize it, and drag inside it to move it. Dragging outside the frame draws a new one. Everything outside the frame is dimmed, and the estimated sizes are recalculated for the cropped video.
 
 <img src="docs/images/crop.png" alt="Crop video: a white frame on the preview surrounds only the 3D viewport, the area outside is dimmed, and the estimated sizes reflect the cropped video" width="720">
 
@@ -155,13 +155,13 @@ No. They're excluded from capture using a Windows feature (Windows 10 version 20
 <details>
 <summary>Which GPU is being used?</summary>
 
-Open ⚙ → アプリについて (About). The 書き出し (Export) row shows something like "この PC の AMD GPU（AMF）" (this PC's AMD GPU).
+Open ⚙ → **About**. The **Export** row shows something like "This PC's AMD GPU (AMF)".
 </details>
 
 <details>
 <summary>What if the app crashes while recording?</summary>
 
-The next time you start it, you can recover what was recorded so far. Logs are available from ⚙ → ログを開く (Open log).
+The next time you start it, you can recover what was recorded so far. Logs are available from ⚙ → **Open log**.
 </details>
 
 <details>

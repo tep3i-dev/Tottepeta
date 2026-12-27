@@ -2,6 +2,7 @@ using System.Diagnostics;
 using Tottepeta.Core.Capture;
 using Tottepeta.Core.Cursor;
 using Tottepeta.Core.Export;
+using Tottepeta.Core.Localization;
 
 namespace Tottepeta.Windows.Export;
 
@@ -83,11 +84,11 @@ public sealed class FfmpegExportTranscoder : IExportTranscoder, IExportAnalyzer
                 else if (!EncoderSettings.SupportsTwoPass(plan.Encoder) && levelRetries < MaxLevelRetries)
                 {
                     int steps = Math.Max(1, (int)Math.Ceiling(Math.Log(size / (max * RetryMargin)) / Math.Log(EncoderSettings.LevelStepFactor(plan.Encoder))));
-                    if (plan.Crf + steps > EncoderSettings.MaxLevel) throw new ExportFailedException(ExportPlanner.TooLongMessage);
+                    if (plan.Crf + steps > EncoderSettings.MaxLevel) throw new ExportFailedException(ExportPlanner.TooLongMessage) { IsTooLong = true };
                     plan = plan with { Crf = plan.Crf + steps };
                     levelRetries++;
                 }
-                else throw new ExportFailedException(ExportPlanner.TooLongMessage);
+                else throw new ExportFailedException(ExportPlanner.TooLongMessage) { IsTooLong = true };
             }
 
             File.Move(partial, request.OutputPath, overwrite: true);
@@ -138,7 +139,7 @@ public sealed class FfmpegExportTranscoder : IExportTranscoder, IExportAnalyzer
         var pipe = video.CreatePipe();
         try
         {
-            if (!process.Start()) throw new ExportFailedException("書き出しを開始できませんでした。");
+            if (!process.Start()) throw new ExportFailedException(Strings.Export_StartFailed);
         }
         catch
         {
@@ -176,13 +177,13 @@ public sealed class FfmpegExportTranscoder : IExportTranscoder, IExportAnalyzer
 
         // 録画を読めずに途中でパイプを閉じると、ffmpeg はそこまでの映像で正常に終わってしまう。終了コードより先に確かめる。
         if (videoError is not null)
-            throw new ExportFailedException("録画の映像を読み込めませんでした。", $"{videoError}{Environment.NewLine}{Diagnostics(tail)}")
+            throw new ExportFailedException(Strings.Export_ReadFailed, $"{videoError}{Environment.NewLine}{Diagnostics(tail)}")
             {
-                Reason = videoError is InvalidDataException ? videoError.Message : $"Media Foundation のエラー（0x{videoError.HResult:X8}）",
+                Reason = videoError is InvalidDataException ? videoError.Message : Strings.Format(Strings.Export_MediaFoundationError, videoError.HResult),
             };
 
         if (process.ExitCode != 0)
-            throw new ExportFailedException("書き出しに失敗しました。", Diagnostics(tail)) { Reason = ExportFailedException.PickReason(tail) };
+            throw new ExportFailedException(Strings.Export_Failed, Diagnostics(tail)) { Reason = ExportFailedException.PickReason(tail) };
     }
 
     /// <summary>

@@ -2,7 +2,7 @@
 
 **日本語** | [English](#english)
 
-最終更新：2026-12-06
+最終更新：2026-12-27
 
 Tottepeta（以下「本アプリ」）は、画面の録画を MP4 ファイルで保存する Windows アプリです。本アプリが扱う情報と、その扱い方を説明します。
 
@@ -18,7 +18,7 @@ Tottepeta（以下「本アプリ」）は、画面の録画を MP4 ファイル
 |---|---|---|
 | 録画の中間ファイル | 録画中の映像と、マイク・PC の音の WAV | `%LOCALAPPDATA%\Temp\Tottepeta` |
 | 書き出した動画 | あなたが保存を選んだ MP4 | あなたが選んだフォルダ |
-| 設定 | マイク・PC の音・カーソルのオンとオフ、録画の始め方、ランチャーを手前に出すか、最後に保存したフォルダ | `%LOCALAPPDATA%\Tottepeta\settings.json` |
+| 設定 | マイク・PC の音・カーソルのオンとオフ、録画の始め方、ランチャーを手前に出すか、表示言語、最後に保存したフォルダ | `%LOCALAPPDATA%\Tottepeta\settings.json` |
 | ログ | 起動・録画・書き出しの記録とエラーの内容（Windows のバージョン、録画の方法と大きさ、ファイルの場所など） | `%LOCALAPPDATA%\Tottepeta\logs` |
 | その他 | 書き出しに使える機能の調べた結果、異常終了を見つけるための印 | `%LOCALAPPDATA%\Tottepeta` |
 
@@ -57,7 +57,7 @@ GitHub の [Issues](https://github.com/tep3i-dev/Tottepeta/issues) からお問�
 
 [日本語](#プライバシーポリシー--privacy-policy) | **English**
 
-Last updated: December 6, 2026
+Last updated: December 27, 2026
 
 Tottepeta ("the app") is a Windows app that records your screen and saves it as an MP4 file. This page explains what information the app handles and how.
 
@@ -73,7 +73,7 @@ Tottepeta ("the app") is a Windows app that records your screen and saves it as 
 |---|---|---|
 | Temporary recording files | Video being recorded, and WAV files for the microphone and system audio | `%LOCALAPPDATA%\Temp\Tottepeta` |
 | Exported videos | MP4 files you chose to save | The folder you choose |
-| Settings | Microphone / system audio / cursor on or off, how recording starts, whether the launcher stays on top, the last folder you saved to | `%LOCALAPPDATA%\Tottepeta\settings.json` |
+| Settings | Microphone / system audio / cursor on or off, how recording starts, whether the launcher stays on top, display language, the last folder you saved to | `%LOCALAPPDATA%\Tottepeta\settings.json` |
 | Logs | Records of start-up, recording, and export, and error details (Windows version, capture mode and size, file locations, etc.) | `%LOCALAPPDATA%\Tottepeta\logs` |
 | Other | Results of checking which export features are available, and markers used to detect an unexpected exit | `%LOCALAPPDATA%\Tottepeta` |
 

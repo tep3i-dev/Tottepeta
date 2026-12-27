@@ -1,0 +1,550 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms</value>
+  </resheader>
+  <!-- 複数の画面 -->
+  <data name="Common_OpenLog" xml:space="preserve">
+    <value>ログを開く</value>
+  </data>
+  <data name="Common_Close" xml:space="preserve">
+    <value>閉じる</value>
+  </data>
+  <data name="Common_Cancel" xml:space="preserve">
+    <value>キャンセル</value>
+  </data>
+  <data name="Common_PcAudio" xml:space="preserve">
+    <value>PCの音</value>
+  </data>
+  <data name="Common_IncludeCursor" xml:space="preserve">
+    <value>マウスカーソルを含める</value>
+  </data>
+  <!-- 起動・画面遷移 -->
+  <data name="App_StartFailed" xml:space="preserve">
+    <value>Tottepeta を起動できませんでした。
+うまくいかないときは、ログを報告に添えてください。</value>
+  </data>
+  <data name="App_OldWindows" xml:space="preserve">
+    <value>この Windows では、録画中の操作バーと録画範囲の赤枠が映像に映り込みます。
+Windows 10 バージョン 2004 以降へ更新してください。</value>
+  </data>
+  <data name="App_Unexpected" xml:space="preserve">
+    <value>予期しないエラーが起きました。
+操作をやり直してください。続くときは、ログを報告に添えてください。</value>
+  </data>
+  <data name="App_PickFailed" xml:space="preserve">
+    <value>録画範囲を選べませんでした。</value>
+  </data>
+  <data name="App_StartRecordingFailed" xml:space="preserve">
+    <value>録画を開始できませんでした。</value>
+  </data>
+  <data name="App_RecoveryDateFormat" xml:space="preserve">
+    <value>M月d日 H:mm</value>
+  </data>
+  <data name="App_RecoveryPartial" xml:space="preserve">
+    <value>
+録画の途中で終了したため、最後の数秒が欠けていることがあります。マウスカーソルは復元できません。</value>
+  </data>
+  <data name="App_RecoveryQuestion" xml:space="preserve">
+    <value>保存されていない録画が残っています（{0} 開始・{1}）。{2}
+
+プレビューを開いて保存しますか？
+「録画を削除」でこの録画を削除します。</value>
+  </data>
+  <data name="Recovery_OpenPreview" xml:space="preserve">
+    <value>プレビューを開く</value>
+  </data>
+  <data name="Recovery_Delete" xml:space="preserve">
+    <value>録画を削除</value>
+  </data>
+  <data name="Recovery_Later" xml:space="preserve">
+    <value>あとで決める</value>
+  </data>
+  <data name="App_RecoveryTitle" xml:space="preserve">
+    <value>Tottepeta - 録画の復元</value>
+  </data>
+  <data name="App_RecoveryFailed" xml:space="preserve">
+    <value>前回の録画を復元できませんでした。</value>
+  </data>
+  <data name="App_LogFolderFailed" xml:space="preserve">
+    <value>ログのフォルダを開けませんでした。
+{0}</value>
+  </data>
+  <!-- ホーム -->
+  <data name="Launcher_Window" xml:space="preserve">
+    <value>ウィンドウ</value>
+  </data>
+  <data name="Launcher_WindowTip" xml:space="preserve">
+    <value>ウィンドウを1つ選んで録画</value>
+  </data>
+  <data name="Launcher_Region" xml:space="preserve">
+    <value>範囲</value>
+  </data>
+  <data name="Launcher_RegionTip" xml:space="preserve">
+    <value>ドラッグで範囲を選んで録画</value>
+  </data>
+  <data name="Launcher_FullScreen" xml:space="preserve">
+    <value>全画面</value>
+  </data>
+  <data name="Launcher_FullScreenTip" xml:space="preserve">
+    <value>画面全体を録画</value>
+  </data>
+  <data name="Launcher_ManualStartHint" xml:space="preserve">
+    <value>範囲を選んだあと、録画バーの「録画開始」で始まります</value>
+  </data>
+  <data name="Launcher_Mic" xml:space="preserve">
+    <value>マイク</value>
+  </data>
+  <data name="Launcher_MicTip" xml:space="preserve">
+    <value>マイクの音声を録音する</value>
+  </data>
+  <data name="Launcher_PcAudioTip" xml:space="preserve">
+    <value>ウィンドウの録画ではそのアプリの音だけ、範囲・全画面では PC 全体の音を録音します</value>
+  </data>
+  <data name="Launcher_Cursor" xml:space="preserve">
+    <value>カーソル</value>
+  </data>
+  <data name="Launcher_CursorTip" xml:space="preserve">
+    <value>マウスカーソルとクリックの強調表示を動画に入れます。保存前にも変えられます</value>
+  </data>
+  <data name="Launcher_Menu" xml:space="preserve">
+    <value>設定とヘルプ</value>
+  </data>
+  <data name="Launcher_Topmost" xml:space="preserve">
+    <value>常に手前に表示</value>
+  </data>
+  <data name="Launcher_StartHeading" xml:space="preserve">
+    <value>録画の開始</value>
+  </data>
+  <data name="Launcher_AutoStartName" xml:space="preserve">
+    <value>範囲を選んだらすぐ録画を開始する</value>
+  </data>
+  <data name="Launcher_AutoStart" xml:space="preserve">
+    <value>範囲を選んだらすぐ</value>
+  </data>
+  <data name="Launcher_ManualStartName" xml:space="preserve">
+    <value>録画バーのボタンで録画を開始する</value>
+  </data>
+  <data name="Launcher_ManualStart" xml:space="preserve">
+    <value>録画バーのボタンで（Ctrl+Shift+Alt+S）</value>
+  </data>
+  <data name="Launcher_LanguageHeading" xml:space="preserve">
+    <value>言語 / Language</value>
+  </data>
+  <data name="Launcher_LanguageAuto" xml:space="preserve">
+    <value>自動</value>
+  </data>
+  <data name="Launcher_LanguageJapanese" xml:space="preserve">
+    <value>日本語</value>
+  </data>
+  <data name="Launcher_LanguageEnglish" xml:space="preserve">
+    <value>English</value>
+  </data>
+  <data name="Launcher_OpenLogTip" xml:space="preserve">
+    <value>うまく動かなかったときは、このログを報告に添えてください</value>
+  </data>
+  <data name="Launcher_About" xml:space="preserve">
+    <value>アプリについて</value>
+  </data>
+  <data name="Launcher_StartTip" xml:space="preserve">
+    <value>録画を始めるタイミング（すぐ / ボタンで）は、この{0}から変えられます</value>
+  </data>
+  <!-- 範囲・ディスプレイ・ウィンドウの選択 -->
+  <data name="Picker_WindowTitle" xml:space="preserve">
+    <value>録画するウィンドウを選択</value>
+  </data>
+  <data name="Picker_WindowPrompt" xml:space="preserve">
+    <value>録画するウィンドウをクリックしてください</value>
+  </data>
+  <data name="Picker_NoWindows" xml:space="preserve">
+    <value>録画できるウィンドウがありません</value>
+  </data>
+  <data name="Picker_WindowClosed" xml:space="preserve">
+    <value>このウィンドウは閉じられました。</value>
+  </data>
+  <data name="Picker_DisplayTitle" xml:space="preserve">
+    <value>録画するディスプレイを選択</value>
+  </data>
+  <data name="Picker_DisplayName" xml:space="preserve">
+    <value>ディスプレイ {0}</value>
+  </data>
+  <data name="Picker_RecordDisplay" xml:space="preserve">
+    <value>{0} を録画</value>
+  </data>
+  <data name="Picker_RegionTitle" xml:space="preserve">
+    <value>録画する範囲を選択</value>
+  </data>
+  <data name="Picker_RegionHint" xml:space="preserve">
+    <value>ドラッグで録画する範囲を選択　・　Esc でキャンセル</value>
+  </data>
+  <data name="Picker_CursorTip" xml:space="preserve">
+    <value>マウスカーソルとクリックの強調表示を動画に入れます。保存前にも変更できます</value>
+  </data>
+  <!-- 録画バー -->
+  <data name="Recording_Title" xml:space="preserve">
+    <value>Tottepeta - 録画中</value>
+  </data>
+  <data name="Recording_WaitingTitle" xml:space="preserve">
+    <value>Tottepeta - 録画待機中</value>
+  </data>
+  <data name="Recording_Waiting" xml:space="preserve">
+    <value>待機中</value>
+  </data>
+  <data name="Recording_Saving" xml:space="preserve">
+    <value>保存中…</value>
+  </data>
+  <data name="Recording_Paused" xml:space="preserve">
+    <value>一時停止中</value>
+  </data>
+  <data name="Recording_Start" xml:space="preserve">
+    <value>録画開始</value>
+  </data>
+  <data name="Recording_StartTip" xml:space="preserve">
+    <value>録画開始 (Ctrl+Shift+Alt+S)</value>
+  </data>
+  <data name="Recording_Cancel" xml:space="preserve">
+    <value>取りやめる</value>
+  </data>
+  <data name="Recording_CancelTip" xml:space="preserve">
+    <value>録画せずにホームへ戻る</value>
+  </data>
+  <data name="Recording_Pause" xml:space="preserve">
+    <value>一時停止</value>
+  </data>
+  <data name="Recording_PauseResume" xml:space="preserve">
+    <value>一時停止 / 再開</value>
+  </data>
+  <data name="Recording_PauseTip" xml:space="preserve">
+    <value>一時停止 / 再開 (Ctrl+Shift+Alt+P)</value>
+  </data>
+  <data name="Recording_Stop" xml:space="preserve">
+    <value>停止</value>
+  </data>
+  <data name="Recording_StopTip" xml:space="preserve">
+    <value>停止 (Ctrl+Shift+Alt+S)</value>
+  </data>
+  <data name="Recording_MicLevel" xml:space="preserve">
+    <value>マイクの音量</value>
+  </data>
+  <data name="Recording_PcAudioLevel" xml:space="preserve">
+    <value>PCの音の音量</value>
+  </data>
+  <data name="Recording_HotKeyUnavailable" xml:space="preserve">
+    <value>{0}（Ctrl+Shift+Alt+{1} は他のアプリが使っているため使えません）</value>
+  </data>
+  <data name="Recording_NoContent" xml:space="preserve">
+    <value>録画できませんでした。画面の内容を取得できませんでした。</value>
+  </data>
+  <data name="Recording_Faulted" xml:space="preserve">
+    <value>録画中にエラーが起きたため、録画を止めました。ここまでの分は保存できます。</value>
+  </data>
+  <data name="Recording_FaultCanSave" xml:space="preserve">
+    <value>{0}ここまでの分は保存できます。</value>
+  </data>
+  <data name="Recording_SaveFailed" xml:space="preserve">
+    <value>録画の保存に失敗しました。</value>
+  </data>
+  <data name="Recording_LowDiskToStart" xml:space="preserve">
+    <value>ディスクの空き容量が足りません（残り {0:N0} MB）。{1} GB 以上空けてから録画してください。</value>
+  </data>
+  <data name="Recording_LowDiskStopped" xml:space="preserve">
+    <value>ディスクの空き容量が少なくなったため、録画を止めました。</value>
+  </data>
+  <data name="Recording_AreaTooSmall" xml:space="preserve">
+    <value>録画範囲が小さすぎます。</value>
+  </data>
+  <!-- 保存（プレビュー・書き出し） -->
+  <data name="Preview_Title" xml:space="preserve">
+    <value>Tottepeta - 保存</value>
+  </data>
+  <data name="Preview_OutputSizeTip" xml:space="preserve">
+    <value>書き出す映像の大きさ</value>
+  </data>
+  <data name="Preview_Crop" xml:space="preserve">
+    <value>映像を切り抜く</value>
+  </data>
+  <data name="Preview_CropTip" xml:space="preserve">
+    <value>映像の上の枠をドラッグして、書き出す範囲を選びます</value>
+  </data>
+  <data name="Preview_TrimHint" xml:space="preserve">
+    <value>左右のハンドルで前後を切り取れます</value>
+  </data>
+  <data name="Preview_TrimStart" xml:space="preserve">
+    <value>開始位置</value>
+  </data>
+  <data name="Preview_TrimEnd" xml:space="preserve">
+    <value>終了位置</value>
+  </data>
+  <data name="Preview_TrimRange" xml:space="preserve">
+    <value>{0} – {1}（{2}）</value>
+  </data>
+  <data name="Preview_MicAudio" xml:space="preserve">
+    <value>マイクの音声</value>
+  </data>
+  <data name="Preview_IncludeMic" xml:space="preserve">
+    <value>マイクの音声を含める</value>
+  </data>
+  <data name="Preview_IncludeMicTip" xml:space="preserve">
+    <value>録音したマイクの音声を動画に入れます</value>
+  </data>
+  <data name="Preview_MicLevelTip" xml:space="preserve">
+    <value>再生位置のマイクの音量</value>
+  </data>
+  <data name="Preview_IncludePcAudio" xml:space="preserve">
+    <value>PCの音を含める</value>
+  </data>
+  <data name="Preview_IncludePcAudioTip" xml:space="preserve">
+    <value>録音したPCの音を動画に入れます</value>
+  </data>
+  <data name="Preview_PcAudioLevelTip" xml:space="preserve">
+    <value>再生位置のPCの音の音量</value>
+  </data>
+  <data name="Preview_IncludeCursorTip" xml:space="preserve">
+    <value>マウスカーソルとクリックの強調表示を動画に入れます</value>
+  </data>
+  <data name="Preview_Save" xml:space="preserve">
+    <value>保存…</value>
+  </data>
+  <data name="Preview_Discard" xml:space="preserve">
+    <value>破棄</value>
+  </data>
+  <data name="Preview_Exporting" xml:space="preserve">
+    <value>書き出し中…</value>
+  </data>
+  <data name="Preview_ExportingAs" xml:space="preserve">
+    <value>「{0}」で書き出し中…</value>
+  </data>
+  <data name="Preview_Refitting" xml:space="preserve">
+    <value>容量の上限に収まるよう調整しています…</value>
+  </data>
+  <data name="Preview_SaveDialogTitle" xml:space="preserve">
+    <value>保存先を選択</value>
+  </data>
+  <data name="Preview_SaveFilter" xml:space="preserve">
+    <value>MP4 動画 (*.mp4)|*.mp4</value>
+  </data>
+  <data name="Preview_DefaultFileName" xml:space="preserve">
+    <value>録画 {0:yyyy-MM-dd HHmm}</value>
+  </data>
+  <data name="Preview_FfmpegMissing" xml:space="preserve">
+    <value>書き出しに必要な ffmpeg が見つかりません。</value>
+  </data>
+  <data name="Preview_ExportFailed" xml:space="preserve">
+    <value>書き出しに失敗しました。保存先に書き込めるか、空き容量があるかを確かめてください。うまくいかないときは、ログを報告に添えてください。</value>
+  </data>
+  <data name="Preview_FfmpegError" xml:space="preserve">
+    <value>ffmpeg のエラー：{0}</value>
+  </data>
+  <data name="Preview_DiscardQuestion" xml:space="preserve">
+    <value>録画を保存せずに閉じますか？</value>
+  </data>
+  <!-- 書き出しのプリセット -->
+  <data name="Preset_Mail" xml:space="preserve">
+    <value>メール用</value>
+  </data>
+  <data name="Preset_Standard" xml:space="preserve">
+    <value>標準</value>
+  </data>
+  <data name="Preset_HighQuality" xml:space="preserve">
+    <value>高画質</value>
+  </data>
+  <data name="Preset_MailDescription" xml:space="preserve">
+    <value>メールに添付</value>
+  </data>
+  <data name="Preset_StandardDescription" xml:space="preserve">
+    <value>Teams・チャットで共有</value>
+  </data>
+  <data name="Preset_HighQualityDescription" xml:space="preserve">
+    <value>画質を優先</value>
+  </data>
+  <data name="Preset_DoesNotFit" xml:space="preserve">
+    <value>収まりません</value>
+  </data>
+  <data name="Preset_EstimatedSize" xml:space="preserve">
+    <value>約 {0}</value>
+  </data>
+  <data name="Preset_Estimating" xml:space="preserve">
+    <value>見積もり中…</value>
+  </data>
+  <data name="Preset_MaxSize" xml:space="preserve">
+    <value>{0} 以下</value>
+  </data>
+  <!-- 書き出し・クリップボードの失敗 -->
+  <data name="Export_TooLong" xml:space="preserve">
+    <value>録画が長すぎます。トリムするか高画質で保存してください</value>
+  </data>
+  <data name="Export_StartFailed" xml:space="preserve">
+    <value>書き出しを開始できませんでした。</value>
+  </data>
+  <data name="Export_Failed" xml:space="preserve">
+    <value>書き出しに失敗しました。</value>
+  </data>
+  <data name="Export_ReadFailed" xml:space="preserve">
+    <value>録画の映像を読み込めませんでした。</value>
+  </data>
+  <data name="Export_MediaFoundationError" xml:space="preserve">
+    <value>Media Foundation のエラー（0x{0:X8}）</value>
+  </data>
+  <data name="Export_UnsupportedSize" xml:space="preserve">
+    <value>録画の映像の大きさを扱えません（{0}）。</value>
+  </data>
+  <data name="Export_CannotRead" xml:space="preserve">
+    <value>録画の映像を読めませんでした。</value>
+  </data>
+  <data name="Export_SizeChanged" xml:space="preserve">
+    <value>録画の映像の大きさが途中で変わりました（{0} → {1}）。</value>
+  </data>
+  <data name="Export_UnknownLayout" xml:space="preserve">
+    <value>デコードした映像の並びを読めません（ピッチ {0}、{1} バイト）。</value>
+  </data>
+  <data name="Export_SizeMismatch" xml:space="preserve">
+    <value>録画の映像の大きさ（{0}）が記録（{1}）と違います。</value>
+  </data>
+  <data name="Export_NoFrames" xml:space="preserve">
+    <value>録画から映像を読み出せませんでした。</value>
+  </data>
+  <data name="Ffmpeg_StartFailed" xml:space="preserve">
+    <value>ffmpeg を起動できませんでした。</value>
+  </data>
+  <data name="Ffmpeg_NoResponse" xml:space="preserve">
+    <value>ffmpeg が応答しませんでした。</value>
+  </data>
+  <data name="Clipboard_FileNotFound" xml:space="preserve">
+    <value>コピーするファイルが見つかりません。</value>
+  </data>
+  <data name="Clipboard_EmptyFailed" xml:space="preserve">
+    <value>クリップボードを初期化できませんでした。</value>
+  </data>
+  <data name="Clipboard_SetFailed" xml:space="preserve">
+    <value>クリップボードへコピーできませんでした。</value>
+  </data>
+  <data name="Clipboard_Busy" xml:space="preserve">
+    <value>クリップボードが使用中です。</value>
+  </data>
+  <!-- ffmpeg が足りないときの知らせ -->
+  <data name="Ffmpeg_InstallHint" xml:space="preserve">
+    <value>Tottepeta を入れ直すか、環境変数 TOTTEPETA_FFMPEG で使う ffmpeg を指定してください。</value>
+  </data>
+  <data name="Ffmpeg_NotFound" xml:space="preserve">
+    <value>書き出しに必要な ffmpeg が見つかりません。{0}</value>
+  </data>
+  <data name="Ffmpeg_CannotExport" xml:space="preserve">
+    <value>見つかった ffmpeg（{0}）では書き出せません：{1}。{2}</value>
+  </data>
+  <data name="Ffmpeg_NoH264Encoder" xml:space="preserve">
+    <value>H.264 で書き出せるエンコーダがありません</value>
+  </data>
+  <data name="Ffmpeg_NoAacEncoder" xml:space="preserve">
+    <value>AAC（音声）のエンコーダがありません</value>
+  </data>
+  <data name="Ffmpeg_MissingFilters" xml:space="preserve">
+    <value>必要なフィルタ（{0}）がありません</value>
+  </data>
+  <data name="Ffmpeg_TooOld" xml:space="preserve">
+    <value>ffmpeg が古いため予想サイズを出せません（6.1 以降で表示されます）。容量の上限は書き出し後に確かめて守ります。</value>
+  </data>
+  <!-- 保存の完了 -->
+  <data name="Completion_Title" xml:space="preserve">
+    <value>Tottepeta - 保存しました</value>
+  </data>
+  <data name="Completion_Heading" xml:space="preserve">
+    <value>保存しました</value>
+  </data>
+  <data name="Completion_Copy" xml:space="preserve">
+    <value>コピー</value>
+  </data>
+  <data name="Completion_CopyTip" xml:space="preserve">
+    <value>Teams・Outlook・エクスプローラにそのまま貼り付けられます</value>
+  </data>
+  <data name="Completion_Copied" xml:space="preserve">
+    <value>コピーしました</value>
+  </data>
+  <data name="Completion_CopyFailed" xml:space="preserve">
+    <value>クリップボードにコピーできませんでした。</value>
+  </data>
+  <data name="Completion_OpenFolder" xml:space="preserve">
+    <value>フォルダを開く</value>
+  </data>
+  <data name="Completion_Exit" xml:space="preserve">
+    <value>アプリ終了</value>
+  </data>
+  <data name="Completion_ExitTip" xml:space="preserve">
+    <value>Tottepeta を終了します</value>
+  </data>
+  <data name="Completion_Home" xml:space="preserve">
+    <value>ホームに戻る</value>
+  </data>
+  <data name="Completion_HomeTip" xml:space="preserve">
+    <value>最初の画面に戻って、続けて録画できます</value>
+  </data>
+  <!-- アプリについて・エラー -->
+  <data name="About_Title" xml:space="preserve">
+    <value>Tottepeta について</value>
+  </data>
+  <data name="About_Description" xml:space="preserve">
+    <value>画面の録画を、メールやチャットで送りやすい大きさの MP4 で保存できるアプリです。</value>
+  </data>
+  <data name="About_Version" xml:space="preserve">
+    <value>バージョン {0}</value>
+  </data>
+  <data name="About_Checking" xml:space="preserve">
+    <value>確認中…</value>
+  </data>
+  <data name="About_Export" xml:space="preserve">
+    <value>書き出し</value>
+  </data>
+  <data name="About_Licenses" xml:space="preserve">
+    <value>ライセンス</value>
+  </data>
+  <data name="About_LicensesTip" xml:space="preserve">
+    <value>同梱しているソフトウェアのライセンス</value>
+  </data>
+  <data name="About_LicensesFailed" xml:space="preserve">
+    <value>ライセンスの表記を開けませんでした。</value>
+  </data>
+  <data name="About_FfmpegNotFound" xml:space="preserve">
+    <value>見つかりません（書き出しには ffmpeg が必要です）</value>
+  </data>
+  <data name="About_FfmpegVersion" xml:space="preserve">
+    <value>{0}（{1}）</value>
+  </data>
+  <data name="About_FfmpegBundled" xml:space="preserve">
+    <value>アプリに同梱</value>
+  </data>
+  <data name="About_FfmpegInstalled" xml:space="preserve">
+    <value>この PC に入っているもの</value>
+  </data>
+  <data name="About_CannotExport" xml:space="preserve">
+    <value>この PC では書き出せません</value>
+  </data>
+  <data name="About_CheckFailed" xml:space="preserve">
+    <value>確認できませんでした</value>
+  </data>
+  <data name="About_EncoderAmf" xml:space="preserve">
+    <value>この PC の AMD GPU（AMF）</value>
+  </data>
+  <data name="About_EncoderNvenc" xml:space="preserve">
+    <value>この PC の NVIDIA GPU（NVENC）</value>
+  </data>
+  <data name="About_EncoderQsv" xml:space="preserve">
+    <value>この PC の Intel GPU（Quick Sync Video）</value>
+  </data>
+  <data name="About_EncoderMediaFoundation" xml:space="preserve">
+    <value>この PC の Windows 標準エンコーダ（Media Foundation）</value>
+  </data>
+  <data name="About_EncoderX264" xml:space="preserve">
+    <value>libx264（ffmpeg に内蔵・CPU で処理）</value>
+  </data>
+  <data name="Error_LogTip" xml:space="preserve">
+    <value>うまくいかないときは、このログを報告に添えてください</value>
+  </data>
+</root>

@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.IO;
 using System.Windows;
 using System.Windows.Threading;
@@ -5,6 +6,7 @@ using Tottepeta.App.Services;
 using Tottepeta.App.Views;
 using Tottepeta.Core.Capture;
 using Tottepeta.Core.Diagnostics;
+using Tottepeta.Core.Localization;
 using Tottepeta.Core.Recording;
 using Tottepeta.Windows.Export;
 using Tottepeta.Windows.Shell;
@@ -29,17 +31,38 @@ public sealed class AppController
 
     public void ShowLauncher()
     {
-        if (_launcher is null)
-        {
-            _launcher = new LauncherWindow(_services.Settings);
-            _launcher.WindowRequested += (_, _) => Run(PickWindow);
-            _launcher.RegionRequested += (_, _) => Run(PickRegion);
-            _launcher.MonitorRequested += (_, _) => Run(PickMonitor);
-            _launcher.AboutRequested += (_, _) => new AboutWindow(_services) { Owner = _launcher }.ShowDialog();
-            _launcher.Closed += (_, _) => _app.Shutdown();
-        }
+        _launcher ??= CreateLauncher();
         _launcher.Show();
         _launcher.Activate();
+    }
+
+    private LauncherWindow CreateLauncher()
+    {
+        var launcher = new LauncherWindow(_services.Settings);
+        launcher.WindowRequested += (_, _) => Run(PickWindow);
+        launcher.RegionRequested += (_, _) => Run(PickRegion);
+        launcher.MonitorRequested += (_, _) => Run(PickMonitor);
+        launcher.AboutRequested += (_, _) => new AboutWindow(_services) { Owner = _launcher }.ShowDialog();
+        launcher.LanguageRequested += (_, language) => ChangeLanguage(language);
+        // 言語の切り替えで作り直した古いホームを閉じても、アプリは終わらない。
+        launcher.Closed += (_, _) => { if (launcher == _launcher) _app.Shutdown(); };
+        return launcher;
+    }
+
+    /// <summary>表示言語を変える。XAML の文言は読み込み時に決まるので、ホームを同じ位置に作り直して反映する。</summary>
+    private void ChangeLanguage(string? language)
+    {
+        _services.Settings.Language = language;
+        _services.Settings.Save();
+        UiLanguage.Apply(language);
+
+        var old = _launcher!;
+        _launcher = CreateLauncher();
+        _launcher.WindowStartupLocation = WindowStartupLocation.Manual;
+        _launcher.Left = old.Left;
+        _launcher.Top = old.Top;
+        ShowLauncher();
+        old.Close();
     }
 
     /// <summary>録画を 1 本終えてホームへ戻る。初めてなら、録画の始め方を変えられることを 1 度だけ知らせる。</summary>
@@ -59,7 +82,7 @@ public sealed class AppController
         }
         catch (Exception ex)
         {
-            ShowError("録画範囲を選べませんでした。", ex);
+            ShowError(Strings.App_PickFailed, ex);
             target = null;
         }
 
@@ -113,7 +136,7 @@ public sealed class AppController
         catch (Exception ex)
         {
             session?.Pipeline.Dispose();
-            ShowError(ex is LowDiskSpaceException ? ex.Message : "録画を開始できませんでした。", ex);
+            ShowError(ex is LowDiskSpaceException ? ex.Message : Strings.App_StartRecordingFailed, ex);
             ShowLauncher();
             return;
         }
@@ -194,20 +217,19 @@ public sealed class AppController
                 return;
             }
 
-            string when = manifest.StartedUtc.ToLocalTime().ToString("M月d日 H:mm");
-            string partial = manifest.Completed ? "" : "\n録画の途中で終了したため、最後の数秒が欠けていることがあります。マウスカーソルは復元できません。";
-            var answer = MessageBox.Show(_launcher!,
-                $"保存されていない録画が残っています（{when} 開始・{FormatLength(length)}）。{partial}\n\nプレビューを開いて保存しますか？\n「いいえ」でこの録画を削除します。",
-                "Tottepeta - 録画の復元", MessageBoxButton.YesNoCancel, MessageBoxImage.Question);
+            string when = manifest.StartedUtc.ToLocalTime().ToString(Strings.App_RecoveryDateFormat, CultureInfo.CurrentUICulture);
+            string partial = manifest.Completed ? "" : Strings.App_RecoveryPartial;
+            var answer = RecoveryDialog.Ask(_launcher!,
+                Strings.Format(Strings.App_RecoveryQuestion, when, FormatLength(length), partial));
 
             var result = manifest.ToResult(video, length);
-            if (answer == MessageBoxResult.Yes)
+            if (answer == RecoveryChoice.OpenPreview)
             {
                 Log.Info($"録画を復元：{FormatLength(length)}");
                 _launcher!.Hide();
                 ShowPreview(result);
             }
-            else if (answer == MessageBoxResult.No)
+            else if (answer == RecoveryChoice.Delete)
             {
                 Log.Info("残っていた録画を削除");
                 _services.TempStore.Delete(result);
@@ -215,7 +237,7 @@ public sealed class AppController
         }
         catch (Exception ex)
         {
-            ShowError("前回の録画を復元できませんでした。", ex);
+            ShowError(Strings.App_RecoveryFailed, ex);
         }
     }
 

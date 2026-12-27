@@ -5,6 +5,7 @@ using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Shapes;
 using Tottepeta.Core.Export;
+using Tottepeta.Core.Localization;
 
 namespace Tottepeta.App.Controls;
 
@@ -92,7 +93,7 @@ public sealed class TrimTimeline : Canvas
             Width = HandleWidth,
             Height = TrackHeight,
             Cursor = Cursors.SizeWE,
-            ToolTip = isStart ? "開始位置" : "終了位置",
+            ToolTip = isStart ? Strings.Preview_TrimStart : Strings.Preview_TrimEnd,
         };
     }
 

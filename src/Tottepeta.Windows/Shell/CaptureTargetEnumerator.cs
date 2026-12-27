@@ -1,5 +1,6 @@
 using System.Runtime.InteropServices;
 using Tottepeta.Core.Capture;
+using Tottepeta.Core.Localization;
 using Tottepeta.Windows.Interop;
 
 namespace Tottepeta.Windows.Shell;
@@ -27,7 +28,7 @@ public static class CaptureTargetEnumerator
             .OrderByDescending(m => m.Primary)
             .ThenBy(m => m.Monitor.Bounds.X)
             .ThenBy(m => m.Monitor.Bounds.Y)
-            .Select((m, i) => m.Monitor with { Name = $"ディスプレイ {i + 1}" })
+            .Select((m, i) => m.Monitor with { Name = Strings.Format(Strings.Picker_DisplayName, i + 1) })
             .ToList();
     }
 

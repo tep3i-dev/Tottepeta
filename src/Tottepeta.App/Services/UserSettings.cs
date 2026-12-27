@@ -51,6 +51,9 @@ public sealed class UserSettings : INotifyPropertyChanged
     /// <summary>最後に保存したフォルダ。保存ダイアログの初期位置に使う。</summary>
     public string? LastSaveFolder { get; set; }
 
+    /// <summary>画面の表示言語（"ja" / "en"）。null と知らない値は自動（Windows の表示言語が日本語なら日本語、ほかは英語）。</summary>
+    public string? Language { get; set; }
+
     public event PropertyChangedEventHandler? PropertyChanged;
 
     public static UserSettings Load(string path)

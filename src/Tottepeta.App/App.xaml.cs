@@ -5,6 +5,7 @@ using System.Windows.Threading;
 using Tottepeta.App.Services;
 using Tottepeta.App.Views;
 using Tottepeta.Core.Diagnostics;
+using Tottepeta.Core.Localization;
 
 namespace Tottepeta.App;
 
@@ -27,13 +28,16 @@ public partial class App : Application
             Log.Error("未処理の例外（アプリを終了します）。録画中の分は次の起動で復元できます", args.ExceptionObject as Exception);
 
         base.OnStartup(e);
+        // 最初の窓（下の知らせを含む）より前に表示言語を決める。
+        var settings = AppServices.LoadSettings();
+        UiLanguage.Apply(settings.Language);
         Log.Info($"起動 {AppVersion.Display}（Windows {Environment.OSVersion.Version}）");
         _crashGuard = new CrashGuard(Path.Combine(localAppData, "Tottepeta"));
         _crashGuard.Begin();
         WarnIfOldWindows();
         try
         {
-            _services = new AppServices();
+            _services = new AppServices(settings);
             var controller = new AppController(_services, this);
             controller.ShowLauncher();
             // 前回落ちて残った録画があれば、復元するか尋ねる。
@@ -43,7 +47,7 @@ public partial class App : Application
         {
             // 窓が 1 つも出ないまま残らないよう、知らせて終わる。
             Log.Error("起動に失敗", ex);
-            ErrorDialog.Show("Tottepeta を起動できませんでした。\nうまくいかないときは、ログを報告に添えてください。");
+            ErrorDialog.Show(Strings.App_StartFailed);
             Shutdown(1);
         }
     }
@@ -53,7 +57,7 @@ public partial class App : Application
     {
         if (Environment.OSVersion.Version.Build >= MinimumWindowsBuild) return;
         MessageBox.Show(
-            "この Windows では、録画中の操作バーと録画範囲の赤枠が映像に映り込みます。\nWindows 10 バージョン 2004 以降へ更新してください。",
+            Strings.App_OldWindows,
             "Tottepeta", MessageBoxButton.OK, MessageBoxImage.Warning);
     }
 
@@ -67,7 +71,7 @@ public partial class App : Application
     {
         Log.Error("画面の処理で未処理の例外", e.Exception);
         e.Handled = true;
-        ErrorDialog.Show("予期しないエラーが起きました。\n操作をやり直してください。続くときは、ログを報告に添えてください。");
+        ErrorDialog.Show(Strings.App_Unexpected);
     }
 
     protected override void OnExit(ExitEventArgs e)

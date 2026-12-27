@@ -1,4 +1,5 @@
 using Tottepeta.Core.Capture;
+using Tottepeta.Core.Localization;
 
 namespace Tottepeta.Core.Export;
 
@@ -45,7 +46,7 @@ public sealed class ExportPlanner : IExportPlanner
     /// <summary>MP4 の多重化オーバーヘッド（予想サイズ表示用の概算）。</summary>
     private const double MuxOverhead = 1.01;
 
-    public const string TooLongMessage = "録画が長すぎます。トリムするか高画質で保存してください";
+    public static string TooLongMessage => Strings.Export_TooLong;
 
     public ExportPlanResult Plan(ExportPreset preset, TimeSpan duration, int audioChannels, PixelSize outputSize, long? estimatedVideoBytes,
         VideoEncoder encoder = VideoEncoder.X264)

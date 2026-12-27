@@ -3,6 +3,7 @@ using System.Runtime.CompilerServices;
 using Tottepeta.App.Services;
 using Tottepeta.Core.Capture;
 using Tottepeta.Core.Export;
+using Tottepeta.Core.Localization;
 using Tottepeta.Core.Recording;
 
 namespace Tottepeta.App.Views;
@@ -37,10 +38,10 @@ public sealed class PresetOption : INotifyPropertyChanged
         // 予想サイズは解析の結果から出す。解析が終わるまでは「見積もり中」（保存はできる）。
         SizeText = result.Plan switch
         {
-            null => "収まりません",
-            { EstimatedBytes: { } bytes } => "約 " + FileSizeText.Format(bytes),
-            _ when estimating => "見積もり中…",
-            _ => Preset.MaxBytes is { } max ? FileSizeText.Format(max) + " 以下" : "—",
+            null => Strings.Preset_DoesNotFit,
+            { EstimatedBytes: { } bytes } => Strings.Format(Strings.Preset_EstimatedSize, FileSizeText.Format(bytes)),
+            _ when estimating => Strings.Preset_Estimating,
+            _ => Preset.MaxBytes is { } max ? Strings.Format(Strings.Preset_MaxSize, FileSizeText.Format(max)) : "—",
         };
     }
 
@@ -82,9 +83,9 @@ public sealed class PreviewViewModel : INotifyPropertyChanged, IDisposable
         _cropRect = new PixelRect(0, 0, recording.VideoSize.Width, recording.VideoSize.Height);
         Presets =
         [
-            new PresetOption(ExportPreset.Mail, "メールに添付"),
-            new PresetOption(ExportPreset.Standard, "Teams・チャットで共有"),
-            new PresetOption(ExportPreset.HighQuality, "画質を優先"),
+            new PresetOption(ExportPreset.Mail, Strings.Preset_MailDescription),
+            new PresetOption(ExportPreset.Standard, Strings.Preset_StandardDescription),
+            new PresetOption(ExportPreset.HighQuality, Strings.Preset_HighQualityDescription),
         ];
         Presets[1].IsSelected = true;
         foreach (var p in Presets) p.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(PresetOption.IsSelected)) Notify(); };
@@ -222,7 +223,7 @@ public sealed class PreviewViewModel : INotifyPropertyChanged, IDisposable
 
     public bool CanSave => Selected.Fits;
 
-    public string TrimText => $"{Format(_trim.Start)} – {Format(_trim.End)}（{Format(_trim.Duration)}）";
+    public string TrimText => Strings.Format(Strings.Preview_TrimRange, Format(_trim.Start), Format(_trim.End), Format(_trim.Duration));
 
     public ExportPlan? SelectedPlan => Selected.Result?.Plan;
 

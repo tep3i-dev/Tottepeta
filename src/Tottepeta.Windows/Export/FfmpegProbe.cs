@@ -3,6 +3,7 @@ using System.Text.Json;
 using Tottepeta.Core.Capture;
 using Tottepeta.Core.Diagnostics;
 using Tottepeta.Core.Export;
+using Tottepeta.Core.Localization;
 
 namespace Tottepeta.Windows.Export;
 
@@ -178,7 +179,7 @@ public sealed class FfmpegProbe
         };
         foreach (var a in args) psi.ArgumentList.Add(a);
 
-        using var process = Process.Start(psi) ?? throw new InvalidOperationException("ffmpeg を起動できませんでした。");
+        using var process = Process.Start(psi) ?? throw new InvalidOperationException(Strings.Ffmpeg_StartFailed);
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
         timeout.CancelAfter(CommandTimeout);
         var stdout = process.StandardOutput.ReadToEndAsync(timeout.Token);
@@ -200,7 +201,7 @@ public sealed class FfmpegProbe
         {
             try { process.Kill(entireProcessTree: true); } catch { }
             if (ct.IsCancellationRequested) throw;
-            throw new InvalidOperationException("ffmpeg が応答しませんでした。");
+            throw new InvalidOperationException(Strings.Ffmpeg_NoResponse);
         }
         string output = await stdout + await stderr;
         if (process.ExitCode != 0) throw new InvalidOperationException($"ffmpeg exited with {process.ExitCode}: {output[..Math.Min(output.Length, 500)]}");

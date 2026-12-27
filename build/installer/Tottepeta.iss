@@ -36,8 +36,14 @@ SetupIconFile=..\..\src\Tottepeta.App\Assets\Tottepeta.ico
 UninstallDisplayName=Tottepeta
 ; アプリが動いていたら閉じてから上書きする。
 CloseApplications=yes
+; 言語は Windows の表示言語で決める（日本語なら日本語、それ以外は英語）。
+; 一致する言語が無いときだけ選ぶ画面が出て、[Languages] の先頭（英語）が選ばれている。
+ShowLanguageDialog=auto
+; 日本語だけだった版からの上書きでも、前回の言語を引き継がずに表示言語で決め直す。
+UsePreviousLanguage=no
 
 [Languages]
+Name: "english"; MessagesFile: "compiler:Default.isl"
 Name: "japanese"; MessagesFile: "compiler:Languages\Japanese.isl"
 
 [Tasks]

@@ -4,6 +4,7 @@ using System.Windows.Input;
 using System.Windows.Media;
 using Tottepeta.App.Services;
 using Tottepeta.Core.Capture;
+using Tottepeta.Core.Localization;
 using Tottepeta.Windows.Shell;
 
 namespace Tottepeta.App.Views;
@@ -16,7 +17,7 @@ public sealed class MonitorPickWindow : Window
     private MonitorPickWindow(CaptureTarget.Monitor monitor, UserSettings settings, Action<CaptureTarget.Monitor?> complete)
     {
         _monitor = monitor;
-        Title = "録画するディスプレイを選択";
+        Title = Strings.Picker_DisplayTitle;
         WindowStyle = WindowStyle.None;
         AllowsTransparency = true;
         Background = new SolidColorBrush(Color.FromArgb(0x70, 0, 0, 0));
@@ -38,12 +39,12 @@ public sealed class MonitorPickWindow : Window
                 Children =
                 {
                     new TextBlock { Text = "\uE7F4", FontFamily = (FontFamily)Application.Current.FindResource("IconFont"), FontSize = 44, HorizontalAlignment = HorizontalAlignment.Center },
-                    new TextBlock { Text = $"{monitor.Name} を録画", FontSize = 22, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 12, 0, 4), HorizontalAlignment = HorizontalAlignment.Center },
+                    new TextBlock { Text = Strings.Format(Strings.Picker_RecordDisplay, monitor.Name), FontSize = 22, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 12, 0, 4), HorizontalAlignment = HorizontalAlignment.Center },
                     new TextBlock { Text = $"{monitor.Bounds.Width} × {monitor.Bounds.Height}", FontSize = 14, Foreground = (Brush)Application.Current.FindResource("InkMuted"), HorizontalAlignment = HorizontalAlignment.Center },
                 },
             },
         };
-        System.Windows.Automation.AutomationProperties.SetName(card, $"{monitor.Name} を録画");
+        System.Windows.Automation.AutomationProperties.SetName(card, Strings.Format(Strings.Picker_RecordDisplay, monitor.Name));
         card.Click += (_, _) => complete(_monitor);
         var toggleBar = new Border
         {

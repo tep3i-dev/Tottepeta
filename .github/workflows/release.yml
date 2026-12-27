@@ -102,7 +102,7 @@ jobs:
           |---|---|
           | Tottepeta-$v-portable.zip | Tottepeta-$v-setup.exe |
 
-          Both include ffmpeg (LGPL build) and need no admin rights. Exports use your GPU or Windows' built-in encoder. The app's interface is currently in Japanese only.
+          Both include ffmpeg (LGPL build) and need no admin rights. Exports use your GPU or Windows' built-in encoder. The app is available in English and Japanese: it follows your Windows display language, and you can switch it from the gear menu (言語 / Language).
           The SHA256 of each file is shown in the file list on this page (use Get-FileHash to check your download).
           The full source code for the bundled ffmpeg is in ffmpeg-lgpl-sources.tar at ${{ steps.deps.outputs.source_url }}.
           "@

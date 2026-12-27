@@ -4,6 +4,7 @@ using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
 using Tottepeta.Core.Capture;
+using Tottepeta.Core.Localization;
 using Tottepeta.Windows.Shell;
 
 namespace Tottepeta.App.Views;
@@ -74,7 +75,7 @@ public partial class WindowPickerWindow : Window
     {
         if (!CaptureTargetEnumerator.IsAlive(window.Handle))
         {
-            AppController.ShowError("このウィンドウは閉じられました。");
+            AppController.ShowError(Strings.Picker_WindowClosed);
             return;
         }
         Selected = window;

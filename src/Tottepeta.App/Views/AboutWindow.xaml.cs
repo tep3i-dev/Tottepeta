@@ -3,6 +3,7 @@ using System.IO;
 using System.Windows;
 using Tottepeta.App.Services;
 using Tottepeta.Core.Export;
+using Tottepeta.Core.Localization;
 
 namespace Tottepeta.App.Views;
 
@@ -15,7 +16,7 @@ public partial class AboutWindow : Window
     public AboutWindow(AppServices services)
     {
         InitializeComponent();
-        VersionText.Text = $"バージョン {AppVersion.Display}";
+        VersionText.Text = Strings.Format(Strings.About_Version, AppVersion.Display);
         WindowsText.Text = Environment.OSVersion.Version.ToString();
         LicenseButton.IsEnabled = File.Exists(NoticesPath);
         Loaded += async (_, _) =>
@@ -24,27 +25,27 @@ public partial class AboutWindow : Window
             {
                 var ffmpeg = await services.Ffmpeg;
                 FfmpegText.Text = ffmpeg is null
-                    ? "見つかりません（書き出しには ffmpeg が必要です）"
-                    : $"{ffmpeg.VersionText}（{(ffmpeg.IsBundled ? "アプリに同梱" : "この PC に入っているもの")}）";
+                    ? Strings.About_FfmpegNotFound
+                    : Strings.Format(Strings.About_FfmpegVersion, ffmpeg.VersionText, ffmpeg.IsBundled ? Strings.About_FfmpegBundled : Strings.About_FfmpegInstalled);
                 FfmpegText.ToolTip = ffmpeg?.Path;
                 // ffmpeg は同梱でも、GPU / Windows 標準のエンコーダはこの PC のものを使う。どこにあるかが分かるように書く。
-                EncoderText.Text = ffmpeg is { CanExport: true, Encoder: { } encoder } ? EncoderLabel(encoder) : "この PC では書き出せません";
+                EncoderText.Text = ffmpeg is { CanExport: true, Encoder: { } encoder } ? EncoderLabel(encoder) : Strings.About_CannotExport;
             }
             catch (Exception)
             {
-                FfmpegText.Text = "確認できませんでした";
-                EncoderText.Text = "確認できませんでした";
+                FfmpegText.Text = Strings.About_CheckFailed;
+                EncoderText.Text = Strings.About_CheckFailed;
             }
         };
     }
 
     private static string EncoderLabel(VideoEncoder encoder) => encoder switch
     {
-        VideoEncoder.Amf => "この PC の AMD GPU（AMF）",
-        VideoEncoder.Nvenc => "この PC の NVIDIA GPU（NVENC）",
-        VideoEncoder.Qsv => "この PC の Intel GPU（Quick Sync Video）",
-        VideoEncoder.MediaFoundation => "この PC の Windows 標準エンコーダ（Media Foundation）",
-        VideoEncoder.X264 => "libx264（ffmpeg に内蔵・CPU で処理）",
+        VideoEncoder.Amf => Strings.About_EncoderAmf,
+        VideoEncoder.Nvenc => Strings.About_EncoderNvenc,
+        VideoEncoder.Qsv => Strings.About_EncoderQsv,
+        VideoEncoder.MediaFoundation => Strings.About_EncoderMediaFoundation,
+        VideoEncoder.X264 => Strings.About_EncoderX264,
         _ => encoder.ToString(),
     };
 
@@ -57,7 +58,7 @@ public partial class AboutWindow : Window
         }
         catch (Exception ex)
         {
-            AppController.ShowError("ライセンスの表記を開けませんでした。", ex);
+            AppController.ShowError(Strings.About_LicensesFailed, ex);
         }
     }
 

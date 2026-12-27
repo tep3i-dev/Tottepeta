@@ -1,9 +1,11 @@
 using System.Windows;
 using System.Windows.Controls.Primitives;
 using System.Windows.Data;
+using System.Windows.Documents;
 using System.Windows.Input;
 using System.Windows.Media;
 using Tottepeta.App.Services;
+using Tottepeta.Core.Localization;
 using Tottepeta.Windows.Audio;
 
 namespace Tottepeta.App.Views;
@@ -35,6 +37,8 @@ public partial class LauncherWindow : Window
         CursorToggle.SetBinding(ToggleButton.IsCheckedProperty,
             new Binding(nameof(UserSettings.IncludeCursor)) { Source = settings, Mode = BindingMode.TwoWay });
         ShowStartMode();
+        ShowLanguage();
+        WriteStartTip();
         _ready = true;
         IsVisibleChanged += (_, _) =>
         {
@@ -47,6 +51,9 @@ public partial class LauncherWindow : Window
     public event EventHandler? RegionRequested;
     public event EventHandler? MonitorRequested;
     public event EventHandler? AboutRequested;
+
+    /// <summary>⚙ で今と違う表示言語を選んだ。引数は設定の値（null は自動）。</summary>
+    public event EventHandler<string?>? LanguageRequested;
 
     private void OnWindow(object sender, RoutedEventArgs e) => WindowRequested?.Invoke(this, EventArgs.Empty);
     private void OnRegion(object sender, RoutedEventArgs e) => RegionRequested?.Invoke(this, EventArgs.Empty);
@@ -134,6 +141,26 @@ public partial class LauncherWindow : Window
         ManualStartHint.Visibility = auto ? Visibility.Collapsed : Visibility.Visible;
     }
 
+    private void ShowLanguage()
+    {
+        LanguageAutoMark.Visibility = LanguageJapaneseMark.Visibility = LanguageEnglishMark.Visibility = Visibility.Hidden;
+        var mark = _settings.Language switch
+        {
+            UiLanguage.Japanese => LanguageJapaneseMark,
+            UiLanguage.English => LanguageEnglishMark,
+            _ => LanguageAutoMark,
+        };
+        mark.Visibility = Visibility.Visible;
+    }
+
+    private void OnLanguagePicked(object sender, RoutedEventArgs e)
+    {
+        CloseMenu();
+        // 行の Tag が設定の値（自動の行は Tag なし = null）。
+        var language = (string?)((FrameworkElement)sender).Tag;
+        if (language != _settings.Language) LanguageRequested?.Invoke(this, language);
+    }
+
     private void OnOpenLog(object sender, RoutedEventArgs e)
     {
         CloseMenu();
@@ -147,6 +174,15 @@ public partial class LauncherWindow : Window
     }
 
     // ---- 1 度だけの案内 ----
+
+    /// <summary>案内の文の {0} の位置に、⚙ のアイコンを挟む。</summary>
+    private void WriteStartTip()
+    {
+        var parts = Strings.Launcher_StartTip.Split("{0}");
+        StartTipText.Inlines.Add(new Run(parts[0]));
+        StartTipText.Inlines.Add(new Run(" \uE713 ") { FontFamily = (FontFamily)FindResource("IconFont") });
+        StartTipText.Inlines.Add(new Run(parts[1]));
+    }
 
     /// <summary>初めて録画したあとにホームへ戻ったとき、録画の始め方を ⚙ で変えられることを 1 度だけ知らせる。</summary>
     public void ShowStartTipOnce()

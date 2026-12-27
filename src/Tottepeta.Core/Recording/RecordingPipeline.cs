@@ -1,6 +1,7 @@
 using Tottepeta.Core.Capture;
 using Tottepeta.Core.Cursor;
 using Tottepeta.Core.Diagnostics;
+using Tottepeta.Core.Localization;
 
 namespace Tottepeta.Core.Recording;
 
@@ -103,14 +104,14 @@ public sealed class RecordingPipeline : IDisposable
         _outputPath = outputPath;
         if (_freeSpace(outputPath) is { } free && free < MinimumFreeBytesToStart)
             throw new LowDiskSpaceException(
-                $"ディスクの空き容量が足りません（残り {free >> 20:N0} MB）。{MinimumFreeBytesToStart >> 30} GB 以上空けてから録画してください。");
+                Strings.Format(Strings.Recording_LowDiskToStart, free >> 20, MinimumFreeBytesToStart >> 30));
 
         var initial = _capturer.Start(target, OnFrame);
         _size = initial.ToEven();
         if (_size.IsEmpty)
         {
             _capturer.Stop();
-            throw new InvalidOperationException("録画範囲が小さすぎます。");
+            throw new InvalidOperationException(Strings.Recording_AreaTooSmall);
         }
         _stride = _size.Width * 4;
         lock (_frameGate) _latest = new byte[_stride * _size.Height];
@@ -301,7 +302,7 @@ public sealed class RecordingPipeline : IDisposable
                 nextSpaceCheck = Environment.TickCount64 + (long)FreeSpaceCheckInterval.TotalMilliseconds;
                 if (_freeSpace(_outputPath) is { } free && free < MinimumFreeBytesWhileRecording)
                 {
-                    Fail(new LowDiskSpaceException("ディスクの空き容量が少なくなったため、録画を止めました。"));
+                    Fail(new LowDiskSpaceException(Strings.Recording_LowDiskStopped));
                     return;
                 }
             }

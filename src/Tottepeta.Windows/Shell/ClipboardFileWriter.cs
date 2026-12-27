@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using Tottepeta.Core.Localization;
 using Tottepeta.Core.Platform;
 using Tottepeta.Windows.Interop;
 
@@ -14,7 +15,7 @@ public sealed class ClipboardFileWriter : IClipboardFileWriter
     public void CopyFile(string path)
     {
         string full = Path.GetFullPath(path);
-        if (!File.Exists(full)) throw new FileNotFoundException("コピーするファイルが見つかりません。", full);
+        if (!File.Exists(full)) throw new FileNotFoundException(Strings.Clipboard_FileNotFound, full);
 
         nint hDrop = CreateHDrop(full);
         nint hEffect = CreateDword(DROPEFFECT_COPY);
@@ -23,8 +24,8 @@ public sealed class ClipboardFileWriter : IClipboardFileWriter
             OpenWithRetry();
             try
             {
-                if (!Native.EmptyClipboard()) throw new InvalidOperationException("クリップボードを初期化できませんでした。");
-                if (Native.SetClipboardData(Native.CF_HDROP, hDrop) == 0) throw new InvalidOperationException("クリップボードへコピーできませんでした。");
+                if (!Native.EmptyClipboard()) throw new InvalidOperationException(Strings.Clipboard_EmptyFailed);
+                if (Native.SetClipboardData(Native.CF_HDROP, hDrop) == 0) throw new InvalidOperationException(Strings.Clipboard_SetFailed);
                 hDrop = 0; // 所有権はクリップボードへ移った
                 // 貼り付け先が「移動」ではなく「コピー」として扱うように。
                 uint effectFormat = Native.RegisterClipboardFormatW("Preferred DropEffect");
@@ -50,7 +51,7 @@ public sealed class ClipboardFileWriter : IClipboardFileWriter
             if (Native.OpenClipboard(0)) return;
             Thread.Sleep(30);
         }
-        throw new InvalidOperationException("クリップボードが使用中です。");
+        throw new InvalidOperationException(Strings.Clipboard_Busy);
     }
 
     /// <summary>DROPFILES 構造体 + ダブルヌル終端のワイド文字列リスト。</summary>

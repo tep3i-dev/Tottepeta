@@ -1,6 +1,7 @@
 <Window x:Class="Tottepeta.App.Views.ErrorDialog"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:s="clr-namespace:Tottepeta.Core.Localization;assembly=Tottepeta.Core"
         Title="Tottepeta" Style="{StaticResource AppWindow}" Background="White"
         Width="480" SizeToContent="Height" ResizeMode="NoResize" ShowInTaskbar="False" WindowStartupLocation="CenterOwner">
     <!-- エラーの知らせ。困ったその場でログに行けるよう「ログを開く」を置く（ランチャーの表には出さない）。 -->
@@ -17,11 +18,11 @@
         </DockPanel>
         <Border Background="{StaticResource Surface}" BorderBrush="#FFECEDF0" BorderThickness="0,1,0,0" Padding="16,12">
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                <Button x:Name="LogButton" Style="{StaticResource Plain}" Click="OnOpenLog" AutomationProperties.Name="ログを開く"
-                        ToolTip="うまくいかないときは、このログを報告に添えてください">
+                <Button x:Name="LogButton" Style="{StaticResource Plain}" Click="OnOpenLog" AutomationProperties.Name="{x:Static s:Strings.Common_OpenLog}"
+                        ToolTip="{x:Static s:Strings.Error_LogTip}">
                     <StackPanel Orientation="Horizontal">
                         <TextBlock Text="&#xE9F9;" FontFamily="{StaticResource IconFont}" VerticalAlignment="Center" Margin="0,0,6,0" />
-                        <TextBlock Text="ログを開く" />
+                        <TextBlock Text="{x:Static s:Strings.Common_OpenLog}" />
                     </StackPanel>
                 </Button>
                 <Button Style="{StaticResource Primary}" Content="OK" MinWidth="84" Margin="8,0,0,0" IsDefault="True" IsCancel="True" Click="OnOk" />

@@ -3,6 +3,7 @@ using System.IO;
 using System.Windows;
 using Tottepeta.App.Services;
 using Tottepeta.Core.Export;
+using Tottepeta.Core.Localization;
 
 namespace Tottepeta.App.Views;
 
@@ -29,11 +30,11 @@ public partial class CompletionWindow : Window
         try
         {
             _services.Clipboard.CopyFile(_path);
-            CopyLabel.Text = "コピーしました";
+            CopyLabel.Text = Strings.Completion_Copied;
         }
         catch (Exception ex)
         {
-            AppController.ShowError("クリップボードにコピーできませんでした。", ex);
+            AppController.ShowError(Strings.Completion_CopyFailed, ex);
         }
     }
 

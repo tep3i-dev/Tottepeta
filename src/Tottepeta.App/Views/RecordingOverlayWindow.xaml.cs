@@ -5,6 +5,7 @@ using System.Windows.Threading;
 using Tottepeta.App.Services;
 using Tottepeta.Core.Capture;
 using Tottepeta.Core.Diagnostics;
+using Tottepeta.Core.Localization;
 using Tottepeta.Core.Recording;
 using Tottepeta.Windows.Shell;
 
@@ -75,8 +76,8 @@ public partial class RecordingOverlayWindow : Window
         nint hwnd = this.Handle();
         // オーバーレイ自身は録画に映り込ませない（仕様§5.2）。
         WindowInterop.ExcludeFromCapture(hwnd);
-        RegisterHotKey(hwnd, HotKeyStop, 'S', StopButton);
-        RegisterHotKey(hwnd, HotKeyPause, 'P', PauseButton);
+        RegisterHotKey(hwnd, HotKeyStop, 'S', StopButton, Strings.Recording_Stop);
+        RegisterHotKey(hwnd, HotKeyPause, 'P', PauseButton, Strings.Recording_PauseResume);
         HwndSource.FromHwnd(hwnd).AddHook(WndProc);
     }
 
@@ -84,12 +85,11 @@ public partial class RecordingOverlayWindow : Window
     /// 他のアプリが同じキーを使っていると登録できない。ダイアログは録画に映り込むので、
     /// 録画に映らないこのバーのボタンの説明で知らせる。
     /// </summary>
-    private static void RegisterHotKey(nint hwnd, int id, char key, FrameworkElement button)
+    private static void RegisterHotKey(nint hwnd, int id, char key, FrameworkElement button, string label)
     {
         if (WindowInterop.RegisterCtrlShiftAltHotKey(hwnd, id, key)) return;
         Log.Info($"ホットキー Ctrl+Shift+Alt+{key} を登録できませんでした（他のアプリが使用中）");
-        string label = ((string)button.ToolTip).Split(" (")[0];
-        button.ToolTip = $"{label}（Ctrl+Shift+Alt+{key} は他のアプリが使っているため使えません）";
+        button.ToolTip = Strings.Format(Strings.Recording_HotKeyUnavailable, label, key);
     }
 
     private nint WndProc(nint hwnd, int msg, nint wParam, nint lParam, ref bool handled)
@@ -161,9 +161,9 @@ public partial class RecordingOverlayWindow : Window
 
     private void ShowWaiting()
     {
-        Title = "Tottepeta - 録画待機中";
+        Title = Strings.Recording_WaitingTitle;
         Dot.Fill = System.Windows.Media.Brushes.Gray;
-        ElapsedText.Text = "待機中";
+        ElapsedText.Text = Strings.Recording_Waiting;
         StartButton.Visibility = Visibility.Visible;
         CancelButton.Visibility = Visibility.Visible;
         PauseButton.Visibility = Visibility.Collapsed;
@@ -177,7 +177,7 @@ public partial class RecordingOverlayWindow : Window
         _waiting = false;
         _pipeline.Resume();
         Log.Info("録画開始（待機から）");
-        Title = "Tottepeta - 録画中";
+        Title = Strings.Recording_Title;
         Dot.Fill = (System.Windows.Media.Brush)FindResource("Record");
         StartButton.Visibility = Visibility.Collapsed;
         CancelButton.Visibility = Visibility.Collapsed;
@@ -199,7 +199,7 @@ public partial class RecordingOverlayWindow : Window
         _stopping = true;
         _tick.Stop();
         _meterTick.Stop();
-        ElapsedText.Text = "保存中…";
+        ElapsedText.Text = Strings.Recording_Saving;
         PauseButton.IsEnabled = false;
 
         nint hwnd = this.Handle();
@@ -220,19 +220,19 @@ public partial class RecordingOverlayWindow : Window
             }
             else if (result.Duration <= TimeSpan.Zero)
             {
-                AppController.ShowError("録画できませんでした。画面の内容を取得できませんでした。");
+                AppController.ShowError(Strings.Recording_NoContent);
                 result = null;
             }
             else if (_pipeline.Fault is { } fault)
             {
                 AppController.ShowError(fault is LowDiskSpaceException
-                    ? fault.Message + "ここまでの分は保存できます。"
-                    : "録画中にエラーが起きたため、録画を止めました。ここまでの分は保存できます。", fault);
+                    ? Strings.Format(Strings.Recording_FaultCanSave, fault.Message)
+                    : Strings.Recording_Faulted, fault);
             }
         }
         catch (Exception ex)
         {
-            AppController.ShowError("録画の保存に失敗しました。", ex);
+            AppController.ShowError(Strings.Recording_SaveFailed, ex);
         }
 
         Close();

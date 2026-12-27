@@ -1,4 +1,5 @@
 using Tottepeta.Core.Export;
+using Tottepeta.Core.Localization;
 
 namespace Tottepeta.App.Services;
 
@@ -8,24 +9,22 @@ namespace Tottepeta.App.Services;
 /// </summary>
 public static class FfmpegNotice
 {
-    private const string InstallHint = "Tottepeta を入れ直すか、環境変数 TOTTEPETA_FFMPEG で使う ffmpeg を指定してください。";
-
     public static string? For(FfmpegCapabilities? ffmpeg)
     {
         if (ffmpeg is null)
-            return "書き出しに必要な ffmpeg が見つかりません。" + InstallHint;
+            return Strings.Format(Strings.Ffmpeg_NotFound, Strings.Ffmpeg_InstallHint);
 
         if (!ffmpeg.CanExport)
         {
-            string reason = ffmpeg.Encoder is null ? "H.264 で書き出せるエンコーダがありません"
-                : !ffmpeg.HasAacEncoder ? "AAC（音声）のエンコーダがありません"
-                : $"必要なフィルタ（{string.Join(", ", ffmpeg.MissingFilters)}）がありません";
-            return $"見つかった ffmpeg（{ffmpeg.Path}）では書き出せません：{reason}。" + InstallHint;
+            string reason = ffmpeg.Encoder is null ? Strings.Ffmpeg_NoH264Encoder
+                : !ffmpeg.HasAacEncoder ? Strings.Ffmpeg_NoAacEncoder
+                : Strings.Format(Strings.Ffmpeg_MissingFilters, string.Join(", ", ffmpeg.MissingFilters));
+            return Strings.Format(Strings.Ffmpeg_CannotExport, ffmpeg.Path, reason, Strings.Ffmpeg_InstallHint);
         }
 
         // 同梱版（LGPL）は GPU / Windows 標準のエンコーダで書き出すのが通常なので、エンコーダの種類では知らせない。
         if (!ffmpeg.HasEncodeStats)
-            return "ffmpeg が古いため予想サイズを出せません（6.1 以降で表示されます）。容量の上限は書き出し後に確かめて守ります。";
+            return Strings.Ffmpeg_TooOld;
         return null;
     }
 
