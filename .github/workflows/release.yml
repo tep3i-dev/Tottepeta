@@ -93,5 +93,17 @@ jobs:
           どちらも ffmpeg（LGPL 版）を同梱しており、管理者権限は要りません。書き出しは GPU / Windows 標準のエンコーダで行います。
           各ファイルの SHA256 はこのページのファイル一覧に表示されます（ダウンロードしたファイルは Get-FileHash で照合できます）。
           同梱した ffmpeg のソースコード一式は ${{ steps.deps.outputs.source_url }} の ffmpeg-lgpl-sources.tar にあります。
+
+          ---
+
+          ## Download
+
+          | Portable | Installer |
+          |---|---|
+          | Tottepeta-$v-portable.zip | Tottepeta-$v-setup.exe |
+
+          Both include ffmpeg (LGPL build) and need no admin rights. Exports use your GPU or Windows' built-in encoder. The app's interface is currently in Japanese only.
+          The SHA256 of each file is shown in the file list on this page (use Get-FileHash to check your download).
+          The full source code for the bundled ffmpeg is in ffmpeg-lgpl-sources.tar at ${{ steps.deps.outputs.source_url }}.
           "@
           gh release create "v$v" dist/* --draft --title "Tottepeta $v" --notes $notes
