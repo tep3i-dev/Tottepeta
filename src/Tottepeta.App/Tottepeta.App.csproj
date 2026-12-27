@@ -10,6 +10,8 @@
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <!-- exe・タスクバー・各ウィンドウのタイトルバーのアイコン（WPF のウィンドウは既定で exe のアイコンを使う）。 -->
     <ApplicationIcon>Assets\Tottepeta.ico</ApplicationIcon>
+    <!-- 画面は日本語と英語。自己完結の発行に、ほかの言語の WPF / .NET の衛星リソースを入れない。 -->
+    <SatelliteResourceLanguages>ja;en</SatelliteResourceLanguages>
   </PropertyGroup>
 
   <ItemGroup>

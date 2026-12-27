@@ -5,6 +5,7 @@ using System.Windows.Threading;
 using Tottepeta.App.Services;
 using Tottepeta.App.Views;
 using Tottepeta.Core.Diagnostics;
+using Tottepeta.Core.Localization;
 
 namespace Tottepeta.App;
 
@@ -27,13 +28,16 @@ public partial class App : Application
             Log.Error("未処理の例外（アプリを終了します）。録画中の分は次の起動で復元できます", args.ExceptionObject as Exception);
 
         base.OnStartup(e);
+        // 最初の窓（下の知らせを含む）より前に表示言語を決める。
+        var settings = AppServices.LoadSettings();
+        UiLanguage.Apply(settings.Language);
         Log.Info($"起動 {AppVersion.Display}（Windows {Environment.OSVersion.Version}）");
         _crashGuard = new CrashGuard(Path.Combine(localAppData, "Tottepeta"));
         _crashGuard.Begin();
         WarnIfOldWindows();
         try
         {
-            _services = new AppServices();
+            _services = new AppServices(settings);
             var controller = new AppController(_services, this);
             controller.ShowLauncher();
             // 前回落ちて残った録画があれば、復元するか尋ねる。

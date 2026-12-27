@@ -18,12 +18,16 @@ namespace Tottepeta.App.Services;
 /// </summary>
 public sealed class AppServices
 {
-    public AppServices()
+    /// <summary>設定の読み込み。表示言語は最初の窓より前に決めるので、<see cref="AppServices"/> より先に読む。</summary>
+    public static UserSettings LoadSettings() => UserSettings.Load(Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Tottepeta", "settings.json"));
+
+    public AppServices(UserSettings settings)
     {
         string localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
         // 仕様§4：%LOCALAPPDATA%\Temp\Tottepeta\
         TempStore = new TempRecordingStore(Path.Combine(localAppData, "Temp", "Tottepeta"));
-        Settings = UserSettings.Load(Path.Combine(localAppData, "Tottepeta", "settings.json"));
+        Settings = settings;
         Settings.PropertyChanged += (_, _) => Settings.Save();
         // ffmpeg の機能の確認は数秒かかることがあるため、起動と同時に裏で始めておく（結果はキャッシュされる）。
         Ffmpeg = Task.Run(() => new FfmpegProbe(Path.Combine(localAppData, "Tottepeta", "ffmpeg-probe.json")).SelectAsync());

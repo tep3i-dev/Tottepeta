@@ -3,6 +3,8 @@
   <!-- プラットフォーム非依存のドメインロジック。Windows API への参照を持たないこと（macOS版移植対象）。 -->
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
+    <!-- 画面の文言（Localization/Strings.resx）の基準は英語。 -->
+    <NeutralLanguage>en</NeutralLanguage>
   </PropertyGroup>
 
   <ItemGroup>

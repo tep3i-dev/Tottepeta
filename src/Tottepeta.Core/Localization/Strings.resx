@@ -1,0 +1,541 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms</value>
+  </resheader>
+  <!-- 複数の画面 -->
+  <data name="Common_OpenLog" xml:space="preserve">
+    <value>Open log</value>
+  </data>
+  <data name="Common_Close" xml:space="preserve">
+    <value>Close</value>
+  </data>
+  <data name="Common_Cancel" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
+  <data name="Common_PcAudio" xml:space="preserve">
+    <value>PC audio</value>
+  </data>
+  <data name="Common_IncludeCursor" xml:space="preserve">
+    <value>Include mouse cursor</value>
+  </data>
+  <!-- 起動・画面遷移 -->
+  <data name="App_StartFailed" xml:space="preserve">
+    <value>Couldn't start Tottepeta.
+If the problem continues, attach the log to your report.</value>
+  </data>
+  <data name="App_OldWindows" xml:space="preserve">
+    <value>On this version of Windows, the recording bar and the red frame will appear in your video.
+Please update to Windows 10 version 2004 or later.</value>
+  </data>
+  <data name="App_Unexpected" xml:space="preserve">
+    <value>An unexpected error occurred.
+Please try again. If it keeps happening, attach the log to your report.</value>
+  </data>
+  <data name="App_PickFailed" xml:space="preserve">
+    <value>Couldn't select what to record.</value>
+  </data>
+  <data name="App_StartRecordingFailed" xml:space="preserve">
+    <value>Couldn't start recording.</value>
+  </data>
+  <data name="App_RecoveryDateFormat" xml:space="preserve">
+    <value>MMM d, H:mm</value>
+  </data>
+  <data name="App_RecoveryPartial" xml:space="preserve">
+    <value>
+The app closed while recording, so the last few seconds may be missing. The mouse cursor can't be recovered.</value>
+  </data>
+  <data name="App_RecoveryQuestion" xml:space="preserve">
+    <value>There is an unsaved recording (started {0}, length {1}).{2}
+
+Open the preview and save it?
+Choose "No" to delete this recording.</value>
+  </data>
+  <data name="App_RecoveryTitle" xml:space="preserve">
+    <value>Tottepeta - Recover recording</value>
+  </data>
+  <data name="App_RecoveryFailed" xml:space="preserve">
+    <value>Couldn't recover the last recording.</value>
+  </data>
+  <data name="App_LogFolderFailed" xml:space="preserve">
+    <value>Couldn't open the log folder.
+{0}</value>
+  </data>
+  <!-- ホーム -->
+  <data name="Launcher_Window" xml:space="preserve">
+    <value>Window</value>
+  </data>
+  <data name="Launcher_WindowTip" xml:space="preserve">
+    <value>Pick one window to record</value>
+  </data>
+  <data name="Launcher_Region" xml:space="preserve">
+    <value>Region</value>
+  </data>
+  <data name="Launcher_RegionTip" xml:space="preserve">
+    <value>Drag to select a region to record</value>
+  </data>
+  <data name="Launcher_FullScreen" xml:space="preserve">
+    <value>Full screen</value>
+  </data>
+  <data name="Launcher_FullScreenTip" xml:space="preserve">
+    <value>Record the whole screen</value>
+  </data>
+  <data name="Launcher_ManualStartHint" xml:space="preserve">
+    <value>After selecting, press "Start recording" on the recording bar to begin</value>
+  </data>
+  <data name="Launcher_Mic" xml:space="preserve">
+    <value>Mic</value>
+  </data>
+  <data name="Launcher_MicTip" xml:space="preserve">
+    <value>Record audio from your microphone</value>
+  </data>
+  <data name="Launcher_PcAudioTip" xml:space="preserve">
+    <value>Records only that app's sound for a window, or all PC sound for a region or full screen</value>
+  </data>
+  <data name="Launcher_Cursor" xml:space="preserve">
+    <value>Cursor</value>
+  </data>
+  <data name="Launcher_CursorTip" xml:space="preserve">
+    <value>Adds the mouse cursor and click highlights to the video. You can change this before saving</value>
+  </data>
+  <data name="Launcher_Menu" xml:space="preserve">
+    <value>Settings and help</value>
+  </data>
+  <data name="Launcher_Topmost" xml:space="preserve">
+    <value>Always on top</value>
+  </data>
+  <data name="Launcher_StartHeading" xml:space="preserve">
+    <value>Start recording</value>
+  </data>
+  <data name="Launcher_AutoStartName" xml:space="preserve">
+    <value>Start recording right after selecting</value>
+  </data>
+  <data name="Launcher_AutoStart" xml:space="preserve">
+    <value>Right after selecting</value>
+  </data>
+  <data name="Launcher_ManualStartName" xml:space="preserve">
+    <value>Start recording with the recording bar button</value>
+  </data>
+  <data name="Launcher_ManualStart" xml:space="preserve">
+    <value>Bar button (Ctrl+Shift+Alt+S)</value>
+  </data>
+  <data name="Launcher_LanguageHeading" xml:space="preserve">
+    <value>言語 / Language</value>
+  </data>
+  <data name="Launcher_LanguageAuto" xml:space="preserve">
+    <value>Auto</value>
+  </data>
+  <data name="Launcher_LanguageJapanese" xml:space="preserve">
+    <value>日本語</value>
+  </data>
+  <data name="Launcher_LanguageEnglish" xml:space="preserve">
+    <value>English</value>
+  </data>
+  <data name="Launcher_OpenLogTip" xml:space="preserve">
+    <value>If something didn't work, attach this log to your report</value>
+  </data>
+  <data name="Launcher_About" xml:space="preserve">
+    <value>About</value>
+  </data>
+  <data name="Launcher_StartTip" xml:space="preserve">
+    <value>You can change when recording starts (right away or with a button) from{0}</value>
+  </data>
+  <!-- 範囲・ディスプレイ・ウィンドウの選択 -->
+  <data name="Picker_WindowTitle" xml:space="preserve">
+    <value>Select a window to record</value>
+  </data>
+  <data name="Picker_WindowPrompt" xml:space="preserve">
+    <value>Click the window you want to record</value>
+  </data>
+  <data name="Picker_NoWindows" xml:space="preserve">
+    <value>There are no windows to record</value>
+  </data>
+  <data name="Picker_WindowClosed" xml:space="preserve">
+    <value>That window has been closed.</value>
+  </data>
+  <data name="Picker_DisplayTitle" xml:space="preserve">
+    <value>Select a display to record</value>
+  </data>
+  <data name="Picker_DisplayName" xml:space="preserve">
+    <value>Display {0}</value>
+  </data>
+  <data name="Picker_RecordDisplay" xml:space="preserve">
+    <value>Record {0}</value>
+  </data>
+  <data name="Picker_RegionTitle" xml:space="preserve">
+    <value>Select a region to record</value>
+  </data>
+  <data name="Picker_RegionHint" xml:space="preserve">
+    <value>Drag to select the region to record　·　Esc to cancel</value>
+  </data>
+  <data name="Picker_CursorTip" xml:space="preserve">
+    <value>Adds the mouse cursor and click highlights to the video. You can change this before saving</value>
+  </data>
+  <!-- 録画バー -->
+  <data name="Recording_Title" xml:space="preserve">
+    <value>Tottepeta - Recording</value>
+  </data>
+  <data name="Recording_WaitingTitle" xml:space="preserve">
+    <value>Tottepeta - Standing by</value>
+  </data>
+  <data name="Recording_Waiting" xml:space="preserve">
+    <value>Standing by</value>
+  </data>
+  <data name="Recording_Saving" xml:space="preserve">
+    <value>Saving…</value>
+  </data>
+  <data name="Recording_Paused" xml:space="preserve">
+    <value>Paused</value>
+  </data>
+  <data name="Recording_Start" xml:space="preserve">
+    <value>Start recording</value>
+  </data>
+  <data name="Recording_StartTip" xml:space="preserve">
+    <value>Start recording (Ctrl+Shift+Alt+S)</value>
+  </data>
+  <data name="Recording_Cancel" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
+  <data name="Recording_CancelTip" xml:space="preserve">
+    <value>Go back home without recording</value>
+  </data>
+  <data name="Recording_Pause" xml:space="preserve">
+    <value>Pause</value>
+  </data>
+  <data name="Recording_PauseResume" xml:space="preserve">
+    <value>Pause / resume</value>
+  </data>
+  <data name="Recording_PauseTip" xml:space="preserve">
+    <value>Pause / resume (Ctrl+Shift+Alt+P)</value>
+  </data>
+  <data name="Recording_Stop" xml:space="preserve">
+    <value>Stop</value>
+  </data>
+  <data name="Recording_StopTip" xml:space="preserve">
+    <value>Stop (Ctrl+Shift+Alt+S)</value>
+  </data>
+  <data name="Recording_MicLevel" xml:space="preserve">
+    <value>Mic level</value>
+  </data>
+  <data name="Recording_PcAudioLevel" xml:space="preserve">
+    <value>PC audio level</value>
+  </data>
+  <data name="Recording_HotKeyUnavailable" xml:space="preserve">
+    <value>{0} (Ctrl+Shift+Alt+{1} is unavailable because another app is using it)</value>
+  </data>
+  <data name="Recording_NoContent" xml:space="preserve">
+    <value>Couldn't record. The screen content couldn't be captured.</value>
+  </data>
+  <data name="Recording_Faulted" xml:space="preserve">
+    <value>Recording stopped because of an error. You can save what was recorded so far.</value>
+  </data>
+  <data name="Recording_FaultCanSave" xml:space="preserve">
+    <value>{0} You can save what was recorded so far.</value>
+  </data>
+  <data name="Recording_SaveFailed" xml:space="preserve">
+    <value>Couldn't save the recording.</value>
+  </data>
+  <data name="Recording_LowDiskToStart" xml:space="preserve">
+    <value>Not enough disk space ({0:N0} MB left). Free up at least {1} GB before recording.</value>
+  </data>
+  <data name="Recording_LowDiskStopped" xml:space="preserve">
+    <value>Recording stopped because disk space is running low.</value>
+  </data>
+  <data name="Recording_AreaTooSmall" xml:space="preserve">
+    <value>The area to record is too small.</value>
+  </data>
+  <!-- 保存（プレビュー・書き出し） -->
+  <data name="Preview_Title" xml:space="preserve">
+    <value>Tottepeta - Save</value>
+  </data>
+  <data name="Preview_OutputSizeTip" xml:space="preserve">
+    <value>Size of the exported video</value>
+  </data>
+  <data name="Preview_Crop" xml:space="preserve">
+    <value>Crop video</value>
+  </data>
+  <data name="Preview_CropTip" xml:space="preserve">
+    <value>Drag the frame on the video to choose the area to export</value>
+  </data>
+  <data name="Preview_TrimHint" xml:space="preserve">
+    <value>Drag the handles to trim the start and end</value>
+  </data>
+  <data name="Preview_TrimStart" xml:space="preserve">
+    <value>Start position</value>
+  </data>
+  <data name="Preview_TrimEnd" xml:space="preserve">
+    <value>End position</value>
+  </data>
+  <data name="Preview_TrimRange" xml:space="preserve">
+    <value>{0} – {1} ({2})</value>
+  </data>
+  <data name="Preview_MicAudio" xml:space="preserve">
+    <value>Mic audio</value>
+  </data>
+  <data name="Preview_IncludeMic" xml:space="preserve">
+    <value>Include mic audio</value>
+  </data>
+  <data name="Preview_IncludeMicTip" xml:space="preserve">
+    <value>Adds the recorded mic audio to the video</value>
+  </data>
+  <data name="Preview_MicLevelTip" xml:space="preserve">
+    <value>Mic level at the playback position</value>
+  </data>
+  <data name="Preview_IncludePcAudio" xml:space="preserve">
+    <value>Include PC audio</value>
+  </data>
+  <data name="Preview_IncludePcAudioTip" xml:space="preserve">
+    <value>Adds the recorded PC audio to the video</value>
+  </data>
+  <data name="Preview_PcAudioLevelTip" xml:space="preserve">
+    <value>PC audio level at the playback position</value>
+  </data>
+  <data name="Preview_IncludeCursorTip" xml:space="preserve">
+    <value>Adds the mouse cursor and click highlights to the video</value>
+  </data>
+  <data name="Preview_Save" xml:space="preserve">
+    <value>Save…</value>
+  </data>
+  <data name="Preview_Discard" xml:space="preserve">
+    <value>Discard</value>
+  </data>
+  <data name="Preview_Exporting" xml:space="preserve">
+    <value>Exporting…</value>
+  </data>
+  <data name="Preview_ExportingAs" xml:space="preserve">
+    <value>Exporting with the {0} preset…</value>
+  </data>
+  <data name="Preview_Refitting" xml:space="preserve">
+    <value>Adjusting to fit the size limit…</value>
+  </data>
+  <data name="Preview_SaveDialogTitle" xml:space="preserve">
+    <value>Choose where to save</value>
+  </data>
+  <data name="Preview_SaveFilter" xml:space="preserve">
+    <value>MP4 video (*.mp4)|*.mp4</value>
+  </data>
+  <data name="Preview_DefaultFileName" xml:space="preserve">
+    <value>Recording {0:yyyy-MM-dd HHmm}</value>
+  </data>
+  <data name="Preview_FfmpegMissing" xml:space="preserve">
+    <value>The ffmpeg needed for exporting wasn't found.</value>
+  </data>
+  <data name="Preview_ExportFailed" xml:space="preserve">
+    <value>Export failed. Check that the destination is writable and has enough free space. If the problem continues, attach the log to your report.</value>
+  </data>
+  <data name="Preview_FfmpegError" xml:space="preserve">
+    <value>ffmpeg error: {0}</value>
+  </data>
+  <data name="Preview_DiscardQuestion" xml:space="preserve">
+    <value>Close without saving the recording?</value>
+  </data>
+  <!-- 書き出しのプリセット -->
+  <data name="Preset_Mail" xml:space="preserve">
+    <value>Mail</value>
+  </data>
+  <data name="Preset_Standard" xml:space="preserve">
+    <value>Standard</value>
+  </data>
+  <data name="Preset_HighQuality" xml:space="preserve">
+    <value>High quality</value>
+  </data>
+  <data name="Preset_MailDescription" xml:space="preserve">
+    <value>Attach to an email</value>
+  </data>
+  <data name="Preset_StandardDescription" xml:space="preserve">
+    <value>Share in Teams or chat</value>
+  </data>
+  <data name="Preset_HighQualityDescription" xml:space="preserve">
+    <value>Best picture quality</value>
+  </data>
+  <data name="Preset_DoesNotFit" xml:space="preserve">
+    <value>Doesn't fit</value>
+  </data>
+  <data name="Preset_EstimatedSize" xml:space="preserve">
+    <value>About {0}</value>
+  </data>
+  <data name="Preset_Estimating" xml:space="preserve">
+    <value>Estimating…</value>
+  </data>
+  <data name="Preset_MaxSize" xml:space="preserve">
+    <value>Up to {0}</value>
+  </data>
+  <!-- 書き出し・クリップボードの失敗 -->
+  <data name="Export_TooLong" xml:space="preserve">
+    <value>The recording is too long. Trim it or save it as High quality</value>
+  </data>
+  <data name="Export_StartFailed" xml:space="preserve">
+    <value>Couldn't start the export.</value>
+  </data>
+  <data name="Export_Failed" xml:space="preserve">
+    <value>Export failed.</value>
+  </data>
+  <data name="Export_ReadFailed" xml:space="preserve">
+    <value>Couldn't load the recorded video.</value>
+  </data>
+  <data name="Export_MediaFoundationError" xml:space="preserve">
+    <value>Media Foundation error (0x{0:X8})</value>
+  </data>
+  <data name="Export_UnsupportedSize" xml:space="preserve">
+    <value>Can't handle the size of the recorded video ({0}).</value>
+  </data>
+  <data name="Export_CannotRead" xml:space="preserve">
+    <value>Couldn't read the recorded video.</value>
+  </data>
+  <data name="Export_SizeChanged" xml:space="preserve">
+    <value>The size of the recorded video changed partway ({0} → {1}).</value>
+  </data>
+  <data name="Export_UnknownLayout" xml:space="preserve">
+    <value>Can't read the layout of the decoded video (pitch {0}, {1} bytes).</value>
+  </data>
+  <data name="Export_SizeMismatch" xml:space="preserve">
+    <value>The size of the recorded video ({0}) differs from the recorded information ({1}).</value>
+  </data>
+  <data name="Export_NoFrames" xml:space="preserve">
+    <value>Couldn't get any video from the recording.</value>
+  </data>
+  <data name="Ffmpeg_StartFailed" xml:space="preserve">
+    <value>Couldn't start ffmpeg.</value>
+  </data>
+  <data name="Ffmpeg_NoResponse" xml:space="preserve">
+    <value>ffmpeg didn't respond.</value>
+  </data>
+  <data name="Clipboard_FileNotFound" xml:space="preserve">
+    <value>The file to copy wasn't found.</value>
+  </data>
+  <data name="Clipboard_EmptyFailed" xml:space="preserve">
+    <value>Couldn't clear the clipboard.</value>
+  </data>
+  <data name="Clipboard_SetFailed" xml:space="preserve">
+    <value>Couldn't copy to the clipboard.</value>
+  </data>
+  <data name="Clipboard_Busy" xml:space="preserve">
+    <value>The clipboard is in use.</value>
+  </data>
+  <!-- ffmpeg が足りないときの知らせ -->
+  <data name="Ffmpeg_InstallHint" xml:space="preserve">
+    <value>Reinstall Tottepeta, or set the TOTTEPETA_FFMPEG environment variable to the ffmpeg you want to use.</value>
+  </data>
+  <data name="Ffmpeg_NotFound" xml:space="preserve">
+    <value>The ffmpeg needed for exporting wasn't found. {0}</value>
+  </data>
+  <data name="Ffmpeg_CannotExport" xml:space="preserve">
+    <value>Can't export with the ffmpeg that was found ({0}): {1}. {2}</value>
+  </data>
+  <data name="Ffmpeg_NoH264Encoder" xml:space="preserve">
+    <value>it has no usable H.264 encoder</value>
+  </data>
+  <data name="Ffmpeg_NoAacEncoder" xml:space="preserve">
+    <value>it has no AAC (audio) encoder</value>
+  </data>
+  <data name="Ffmpeg_MissingFilters" xml:space="preserve">
+    <value>required filters are missing ({0})</value>
+  </data>
+  <data name="Ffmpeg_TooOld" xml:space="preserve">
+    <value>This ffmpeg is too old to estimate file sizes (6.1 or later is needed). The size limit is still checked and enforced after exporting.</value>
+  </data>
+  <!-- 保存の完了 -->
+  <data name="Completion_Title" xml:space="preserve">
+    <value>Tottepeta - Saved</value>
+  </data>
+  <data name="Completion_Heading" xml:space="preserve">
+    <value>Saved</value>
+  </data>
+  <data name="Completion_Copy" xml:space="preserve">
+    <value>Copy</value>
+  </data>
+  <data name="Completion_CopyTip" xml:space="preserve">
+    <value>Paste it straight into Teams, Outlook or File Explorer</value>
+  </data>
+  <data name="Completion_Copied" xml:space="preserve">
+    <value>Copied</value>
+  </data>
+  <data name="Completion_CopyFailed" xml:space="preserve">
+    <value>Couldn't copy to the clipboard.</value>
+  </data>
+  <data name="Completion_OpenFolder" xml:space="preserve">
+    <value>Open folder</value>
+  </data>
+  <data name="Completion_Exit" xml:space="preserve">
+    <value>Quit</value>
+  </data>
+  <data name="Completion_ExitTip" xml:space="preserve">
+    <value>Quit Tottepeta</value>
+  </data>
+  <data name="Completion_Home" xml:space="preserve">
+    <value>Back to home</value>
+  </data>
+  <data name="Completion_HomeTip" xml:space="preserve">
+    <value>Go back to the first screen and record again</value>
+  </data>
+  <!-- アプリについて・エラー -->
+  <data name="About_Title" xml:space="preserve">
+    <value>About Tottepeta</value>
+  </data>
+  <data name="About_Description" xml:space="preserve">
+    <value>Record your screen and save it as an MP4 that's small enough to send by email or chat.</value>
+  </data>
+  <data name="About_Version" xml:space="preserve">
+    <value>Version {0}</value>
+  </data>
+  <data name="About_Checking" xml:space="preserve">
+    <value>Checking…</value>
+  </data>
+  <data name="About_Export" xml:space="preserve">
+    <value>Export</value>
+  </data>
+  <data name="About_Licenses" xml:space="preserve">
+    <value>Licenses</value>
+  </data>
+  <data name="About_LicensesTip" xml:space="preserve">
+    <value>Licenses of the bundled software</value>
+  </data>
+  <data name="About_LicensesFailed" xml:space="preserve">
+    <value>Couldn't open the license notices.</value>
+  </data>
+  <data name="About_FfmpegNotFound" xml:space="preserve">
+    <value>Not found (ffmpeg is needed for exporting)</value>
+  </data>
+  <data name="About_FfmpegVersion" xml:space="preserve">
+    <value>{0} ({1})</value>
+  </data>
+  <data name="About_FfmpegBundled" xml:space="preserve">
+    <value>bundled with the app</value>
+  </data>
+  <data name="About_FfmpegInstalled" xml:space="preserve">
+    <value>installed on this PC</value>
+  </data>
+  <data name="About_CannotExport" xml:space="preserve">
+    <value>Exporting isn't possible on this PC</value>
+  </data>
+  <data name="About_CheckFailed" xml:space="preserve">
+    <value>Couldn't check</value>
+  </data>
+  <data name="About_EncoderAmf" xml:space="preserve">
+    <value>This PC's AMD GPU (AMF)</value>
+  </data>
+  <data name="About_EncoderNvenc" xml:space="preserve">
+    <value>This PC's NVIDIA GPU (NVENC)</value>
+  </data>
+  <data name="About_EncoderQsv" xml:space="preserve">
+    <value>This PC's Intel GPU (Quick Sync Video)</value>
+  </data>
+  <data name="About_EncoderMediaFoundation" xml:space="preserve">
+    <value>This PC's built-in Windows encoder (Media Foundation)</value>
+  </data>
+  <data name="About_EncoderX264" xml:space="preserve">
+    <value>libx264 (built into ffmpeg, runs on the CPU)</value>
+  </data>
+  <data name="Error_LogTip" xml:space="preserve">
+    <value>If the problem continues, attach this log to your report</value>
+  </data>
+</root>
