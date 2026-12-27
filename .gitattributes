@@ -1,0 +1,10 @@
+# 改行はリポジトリ内を LF にそろえる（作業ツリーは各自の設定に従う）
+* text=auto
+
+# Linux で動かすビルドの部品は、Windows で取り出しても LF にする
+*.sh            text eol=lf
+*.env           text eol=lf
+
+*.png           binary
+*.gif           binary
+*.ico           binary
