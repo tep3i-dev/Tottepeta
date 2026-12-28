@@ -104,7 +104,7 @@ Then, after you select the region, the recording bar shows **Standing by**. Pres
 
 On the save screen, drag the handles at either end of the timeline to cut unwanted time from the start and end. The kept range and its length appear below the timeline on the right, and the estimated sizes are recalculated for the new length. Only the start and end can be cut; you can't remove a section from the middle.
 
-<img src="docs/images/en/trim.png" alt="Trimming: both timeline handles moved inward to keep 22.9 seconds, from 0:06.4 to 0:29.3, with estimated sizes for the kept length" width="720">
+<img src="docs/images/en/trim.png" alt="Trimming: both timeline handles moved inward to keep 21.0 seconds, from 0:05.8 to 0:26.9, with estimated sizes for the kept length" width="720">
 
 ### Crop to just the area you want
 
